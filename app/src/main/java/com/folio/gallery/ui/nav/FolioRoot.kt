@@ -3,6 +3,7 @@
 package com.folio.gallery.ui.nav
 
 import android.net.Uri
+import com.folio.gallery.DiscordPresence
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
