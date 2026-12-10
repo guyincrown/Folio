@@ -19,7 +19,7 @@ import com.folio.gallery.data.prefs.AppSettings
 
 class Accent(val name: String, val dark: Color, val light: Color)
 val Accents = listOf(
-    Accent("Cobalt", Color(0xFFE0E0E0), Color(0xFF171717)),
+    Accent("Cobalt", Color(0xFF8FB4FF), Color(0xFF315FCB)),
     Accent("Moss", Color(0xFF9BD67A), Color(0xFF3F7D26)),
     Accent("Amber", Color(0xFFF2B35C), Color(0xFFA8620A)),
     Accent("Coral", Color(0xFFFF8A78), Color(0xFFC0432F)),
@@ -68,15 +68,15 @@ fun FolioTheme(settings: AppSettings, content: @Composable () -> Unit) {
     val accent = Accents[settings.accent.coerceIn(0, Accents.lastIndex)]
     val scheme = if (dark) darkColorScheme(
         primary = accent.dark, onPrimary = Color.Black,
-        primaryContainer = Color(0xFF333333), onPrimaryContainer = Color.White,
-        secondary = Color(0xFFB0B0B0), onSecondary = Color.Black,
+        primaryContainer = Color(0xFF1C3155), onPrimaryContainer = Color(0xFFDCE8FF),
+        secondary = Color(0xFF9EB8E8), onSecondary = Color(0xFF101827),
         secondaryContainer = Color(0xFF2C2C2C), onSecondaryContainer = Color.White,
-        background = Color.Black, onBackground = Color.White,
-        surface = Color.Black, onSurface = Color.White,
-        surfaceVariant = Color(0xFF1A1A1A), onSurfaceVariant = Color(0xFFB8B8B8),
-        surfaceContainer = Color(0xFF101010), surfaceContainerHigh = Color(0xFF1A1A1A),
-        surfaceContainerHighest = Color(0xFF242424), surfaceContainerLow = Color(0xFF090909),
-        surfaceContainerLowest = Color.Black, outline = Color(0xFF414141), outlineVariant = Color(0xFF292929),
+        background = Color(0xFF090B10), onBackground = Color(0xFFF4F6FB),
+        surface = Color(0xFF0D1017), onSurface = Color(0xFFF4F6FB),
+        surfaceVariant = Color(0xFF171C27), onSurfaceVariant = Color(0xFFAAB3C4),
+        surfaceContainer = Color(0xFF111722), surfaceContainerHigh = Color(0xFF192131),
+        surfaceContainerHighest = Color(0xFF222D40), surfaceContainerLow = Color(0xFF0C111A),
+        surfaceContainerLowest = Color(0xFF080B11), outline = Color(0xFF39465B), outlineVariant = Color(0xFF252F40),
         error = Color(0xFFFF7A70),
     ) else lightColorScheme(
         primary = accent.light, onPrimary = Color.White,

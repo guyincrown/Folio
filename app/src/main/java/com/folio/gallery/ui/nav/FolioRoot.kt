@@ -75,10 +75,22 @@ fun FolioRoot(vm: LibraryViewModel, vaultVm: VaultViewModel, permissionActions: 
         CompositionLocalProvider(LocalMessage provides message, LocalPermissionActions provides permissionActions) {
             val nav = rememberNavController()
             val gate = rememberVaultGate(vaultVm)
-            val route = nav.currentBackStackEntryAsState().value?.destination?.route
-            LaunchedEffect(route, settings.discordPresence) {
+            val backStackEntry by nav.currentBackStackEntryAsState()
+            val route = backStackEntry?.destination?.route
+            val routeId = backStackEntry?.arguments?.getLong("id")
+            val media by vm.sortedAll.collectAsState()
+            val currentMediaName = remember(media, routeId, route) {
+                if (route?.startsWith("viewer/") == true || route?.startsWith("editor/") == true)
+                    media?.firstOrNull { it.id == (routeId ?: -1L) }?.name
+                else null
+            }
+            LaunchedEffect(route, settings.discordPresence, currentMediaName) {
                 DiscordPresence.setEnabled(settings.discordPresence)
-                DiscordPresence.updateForRoute(route)
+                if (route?.startsWith("viewer/") == true || route?.startsWith("editor/") == true) {
+                    DiscordPresence.updateForMedia(route, currentMediaName)
+                } else {
+                    DiscordPresence.updateForRoute(route)
+                }
             }
             val isTab = tabs.any { it.route == route }
             val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()

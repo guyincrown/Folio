@@ -6,11 +6,13 @@
 #include <mutex>
 #include <string>
 #include <utility>
+#include <ctime>
 
 namespace {
 constexpr const char* TAG = "FolioDiscordNative";
 std::shared_ptr<discordpp::Client> gClient;
 std::mutex gMutex;
+uint64_t gSessionStart = 0;
 void logInfo(const char* message) { __android_log_print(ANDROID_LOG_INFO, TAG, "%s", message); }
 std::string fromJString(JNIEnv* env, jstring value) {
     if (!value) return {};
@@ -45,6 +47,12 @@ Java_com_folio_gallery_DiscordPresenceNative_update(JNIEnv* env, jobject, jstrin
     { std::lock_guard<std::mutex> lock(gMutex); client = gClient; }
     if (!client) return;
     discordpp::Activity activity{};
+    if (gSessionStart == 0) {
+        gSessionStart = static_cast<uint64_t>(std::time(nullptr));
+    }
+    discordpp::ActivityTimestamps timestamps{};
+    timestamps.SetStart(gSessionStart);
+    activity.SetTimestamps(timestamps);
     activity.SetName("Folio");
     activity.SetType(discordpp::ActivityTypes::Playing);
     activity.SetDetails(limitText(fromJString(env, details)));
@@ -77,5 +85,6 @@ Java_com_folio_gallery_DiscordPresenceNative_shutdown(JNIEnv*, jobject) {
     if (gClient) {
         gClient->ClearRichPresence();
         gClient.reset();
+        gSessionStart = 0;
     }
 }

@@ -5,6 +5,9 @@ package com.folio.gallery.ui.components
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -154,12 +157,16 @@ fun MediaTile(
     onClick: () -> Unit, onLongClick: () -> Unit,
 ) {
     val anim = LocalSettings.current.animations
-    val scale by animateFloatAsState(if (selected) 0.94f else 1f, tween(if (anim) 160 else 0), label = "tileScale")
-    val radius by animateDpAsState(if (selected) 16.dp else 8.dp, tween(if (anim) 180 else 0), label = "tileRadius")
+    var appeared by remember(item.id) { mutableStateOf(false) }
+    LaunchedEffect(item.id) { appeared = true }
+    val reveal by animateFloatAsState(if (!anim || appeared) 1f else 0.88f, tween(if (anim) 260 else 0), label = "tileReveal")
+    val alpha by animateFloatAsState(if (!anim || appeared) 1f else 0.35f, tween(if (anim) 260 else 0), label = "tileAlpha")
+    val scale by animateFloatAsState((if (selected) 0.94f else 1f) * reveal, tween(if (anim) 190 else 0), label = "tileScale")
+    val radius by animateDpAsState(if (selected) 16.dp else 11.dp, tween(if (anim) 220 else 0), label = "tileRadius")
     val kind = if (item.isVideo) "Video" else "Photo"
 
     Box(
-        Modifier.aspectRatio(1f).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        Modifier.aspectRatio(1f).graphicsLayer { this.alpha = alpha }.clip(RoundedCornerShape(11.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .semantics { contentDescription = "$kind, ${item.name}"; this.selected = selected }
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
     ) {

@@ -21,6 +21,7 @@ object DiscordPresence {
     @Volatile private var enabled = true
     @Volatile private var lastDetails = "Browsing Photos"
     @Volatile private var lastState = "Exploring gallery"
+    @Volatile private var lastMediaName: String? = null
 
     fun initialize(activity: MainActivity) {
         try {
@@ -58,6 +59,23 @@ object DiscordPresence {
         }
         lastDetails = activity.first
         lastState = activity.second
+        lastMediaName = null
+        if (initialized && enabled) publish()
+    }
+
+    /** Updates viewer/editor presence with the currently selected public media filename. */
+    fun updateForMedia(route: String?, mediaName: String?) {
+        val isPrivate = route == "vault" || route?.startsWith("vaultview/") == true
+        if (isPrivate) {
+            lastDetails = "Private Activity"
+            lastState = "Private vault"
+            lastMediaName = null
+        } else {
+            val editing = route?.startsWith("editor/") == true
+            lastDetails = if (editing) "Editing a Photo" else "Viewing a Photo"
+            lastMediaName = mediaName?.takeIf { it.isNotBlank() }
+            lastState = lastMediaName ?: if (editing) "In Folio Editor" else "Exploring gallery"
+        }
         if (initialized && enabled) publish()
     }
 
