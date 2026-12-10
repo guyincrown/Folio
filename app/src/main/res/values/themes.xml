@@ -1,0 +1,12 @@
+<resources>
+    <style name="Theme.Folio.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/folio_icon_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.Folio</item>
+    </style>
+    <style name="Theme.Folio" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/folio_ink</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>
