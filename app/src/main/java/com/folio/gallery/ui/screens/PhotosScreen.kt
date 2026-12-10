@@ -16,6 +16,7 @@ import com.folio.gallery.data.Access
 import com.folio.gallery.data.TypeFilter
 import com.folio.gallery.data.prefs.Keys
 import com.folio.gallery.ui.components.*
+import com.folio.gallery.DiscordPresence
 import com.folio.gallery.ui.theme.LocalSettings
 import com.folio.gallery.ui.vm.LibraryViewModel
 import com.folio.gallery.ui.vm.VaultViewModel
@@ -47,11 +48,11 @@ fun PhotosScreen(
                     IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.Tune, "Sort and grid options") }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         Text("Sort", Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        CheckItem("Newest first", settings.sortNewest) { vm.setSetting(Keys.sortNewest, true); menu = false }
-                        CheckItem("Oldest first", !settings.sortNewest) { vm.setSetting(Keys.sortNewest, false); menu = false }
+                        CheckItem("Newest first", settings.sortNewest) { DiscordPresence.trackAction("Sorting Photos", "Newest first"); vm.setSetting(Keys.sortNewest, true); menu = false }
+                        CheckItem("Oldest first", !settings.sortNewest) { DiscordPresence.trackAction("Sorting Photos", "Oldest first"); vm.setSetting(Keys.sortNewest, false); menu = false }
                         HorizontalDivider()
                         Text("Grid columns", Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        (2..6).forEach { n -> CheckItem("$n columns", settings.columns == n) { vm.setSetting(Keys.columns, n); menu = false } }
+                        (2..6).forEach { n -> CheckItem("$n columns", settings.columns == n) { DiscordPresence.trackAction("Customizing Photo Grid", "$n columns"); vm.setSetting(Keys.columns, n); menu = false } }
                     }
                 }
             })
@@ -62,7 +63,7 @@ fun PhotosScreen(
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 4.dp)) {
                     items(TypeFilter.entries.toList()) { f ->
                         FilterChip(
-                            selected = filter == f, onClick = { vm.setFilter(f) },
+                            selected = filter == f, onClick = { DiscordPresence.trackAction("Filtering Gallery", when (f) { TypeFilter.All -> "All media"; TypeFilter.Photos -> "Photos only"; TypeFilter.Videos -> "Videos only" }); vm.setFilter(f) },
                             label = { Text(when (f) { TypeFilter.All -> "All"; TypeFilter.Photos -> "Photos"; TypeFilter.Videos -> "Videos" }) },
                         )
                     }

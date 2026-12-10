@@ -87,6 +87,13 @@ object DiscordPresence {
         if (initialized && enabled) publish()
     }
 
+    /** Publish a human-readable action while preserving the original session timer. */
+    fun trackAction(details: String, state: String) {
+        lastDetails = details.take(120)
+        lastState = state.take(120)
+        if (initialized && enabled) publish()
+    }
+
     private fun publish() {
         try { DiscordPresenceNative.update(lastDetails, lastState, IMAGE_KEY) }
         catch (t: Throwable) { Log.w(TAG, "Presence update failed", t) }

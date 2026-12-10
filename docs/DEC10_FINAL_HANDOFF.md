@@ -16,3 +16,10 @@ This archive is a source-project update based on the supplied Folio project and 
 This is not a line-for-line port of Mochy-Music. Mochy is a music player with a much larger bespoke component system; Folio remains a gallery app and its existing functional screens have been preserved. The changes here adapt the reference’s typography, dark palette, restrained surfaces, rounded geometry, and motion language to Folio.
 
 No build or device test was run, per request. Treat this as a source ZIP, not a verified APK.
+
+
+## Follow-up interaction and identity update
+- Replaced the launcher and in-app Folio mark with the supplied rainbow logo artwork.
+- Fixed Rich Presence artwork: the native client now attaches the configured `ActivityAssets` object to the outgoing Activity (previously it was constructed but never attached). The configured Discord asset key remains `foliologo`.
+- Added semantic Rich Presence updates for photo viewing actions, favorites, sharing, editing, deletion, filters, sorting, grid layout, and collection creation/opening. These use action descriptions rather than generic click labels.
+- Added press-scale feedback to media tiles; existing navigation, selection, reveal, and viewer transitions remain enabled by the app's animation setting.

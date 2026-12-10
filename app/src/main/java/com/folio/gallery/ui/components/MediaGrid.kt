@@ -11,6 +11,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.CircleShape
@@ -164,13 +166,16 @@ fun MediaTile(
     val scale by animateFloatAsState((if (selected) 0.94f else 1f) * reveal, tween(if (anim) 190 else 0), label = "tileScale")
     val radius by animateDpAsState(if (selected) 16.dp else 11.dp, tween(if (anim) 220 else 0), label = "tileRadius")
     val kind = if (item.isVideo) "Video" else "Photo"
+    val interaction = remember(item.id) { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(if (pressed) 0.965f else 1f, tween(120), label = "tilePress")
 
     Box(
         Modifier.aspectRatio(1f).graphicsLayer { this.alpha = alpha }.clip(RoundedCornerShape(11.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .semantics { contentDescription = "$kind, ${item.name}"; this.selected = selected }
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .combinedClickable(interactionSource = interaction, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick, onLongClick = onLongClick)
     ) {
-        Box(Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale }.clip(RoundedCornerShape(radius))) {
+        Box(Modifier.fillMaxSize().graphicsLayer { scaleX = scale * pressScale; scaleY = scale * pressScale }.clip(RoundedCornerShape(radius))) {
             MediaThumb(item, sizePx, Modifier.fillMaxSize())
             if (selected) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)))
         }

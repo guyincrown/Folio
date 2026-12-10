@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.folio.gallery.data.Access
+import com.folio.gallery.DiscordPresence
 import com.folio.gallery.ui.components.*
 import com.folio.gallery.ui.vm.LibraryViewModel
 import com.folio.gallery.ui.vm.VaultViewModel
@@ -39,7 +40,7 @@ fun SearchScreen(
     MediaListScreen(
         items = if (query.isBlank()) emptyList() else results,
         vm = vm, vaultVm = vaultVm, gate = gate, bottomInset = bottomInset,
-        onOpen = { vm.saveSearch(query); onOpenViewer("search", it.id) },
+        onOpen = { DiscordPresence.trackAction("Opening Search Result", it.name); vm.saveSearch(query); onOpenViewer("search", it.id) },
         topBar = {
             Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 TextField(
@@ -49,7 +50,7 @@ fun SearchScreen(
                     trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { vm.query.value = "" }) { Icon(Icons.Rounded.Close, "Clear search") } },
                     modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), colors = searchFieldColors(),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { vm.saveSearch(query); keyboard?.hide() }),
+                    keyboardActions = KeyboardActions(onSearch = { DiscordPresence.trackAction("Searching Photos", query.ifBlank { "Browsing the library" }); vm.saveSearch(query); keyboard?.hide() }),
                 )
             }
         },
@@ -63,7 +64,7 @@ fun SearchScreen(
         },
         empty = {
             if (query.isBlank()) {
-                LazyHome(recents, suggestions, onPick = { vm.query.value = it; vm.saveSearch(it) }, onRemove = { vm.removeSearch(it) }, onClear = { vm.clearSearches() })
+                LazyHome(recents, suggestions, onPick = { DiscordPresence.trackAction("Searching Photos", it); vm.query.value = it; vm.saveSearch(it) }, onRemove = { vm.removeSearch(it) }, onClear = { vm.clearSearches() })
             } else {
                 EmptyState(Icons.Rounded.Search, "No matches", "Nothing in your library matches \"${query.trim()}\". Search looks at file names, album names, media type and month or year.")
             }

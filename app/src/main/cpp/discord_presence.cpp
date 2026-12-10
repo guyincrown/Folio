@@ -62,7 +62,7 @@ Java_com_folio_gallery_DiscordPresenceNative_update(JNIEnv* env, jobject, jstrin
     const std::string requestedImage = fromJString(env, image);
     assets.SetLargeImage(requestedImage.empty() ? "foliologo" : requestedImage);
     assets.SetLargeText("Folio Gallery");
-    activity.SetAssets(assets);
+    activity.SetAssets(std::move(assets));
     __android_log_print(ANDROID_LOG_INFO, TAG, "Publishing presence with large image asset key: %s",
                         requestedImage.empty() ? "foliologo" : requestedImage.c_str());
     client->UpdateRichPresence(std::move(activity), [](discordpp::ClientResult result) {

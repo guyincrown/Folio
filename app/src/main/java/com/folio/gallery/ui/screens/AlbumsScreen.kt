@@ -6,6 +6,11 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -18,6 +23,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -26,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.folio.gallery.data.Access
+import com.folio.gallery.DiscordPresence
 import com.folio.gallery.data.Album
 import com.folio.gallery.data.MediaFile
 import com.folio.gallery.ui.components.*
@@ -70,7 +77,7 @@ fun AlbumsScreen(vm: LibraryViewModel, bottomInset: Dp, onOpenAlbum: (route: Str
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp).heightIn(min = 64.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 IconButton(onClick = { searching = false; query = "" }) { Icon(Icons.Rounded.Close, "Close search") }
                 TextField(
-                    value = query, onValueChange = { query = it }, singleLine = true,
+                    value = query, onValueChange = { query = it; if (it.isNotBlank()) DiscordPresence.trackAction("Searching Albums", it) }, singleLine = true,
                     placeholder = { Text("Search albums") }, modifier = Modifier.weight(1f).focusRequester(focus),
                     shape = RoundedCornerShape(24.dp),
                     colors = searchFieldColors(),
@@ -81,14 +88,14 @@ fun AlbumsScreen(vm: LibraryViewModel, bottomInset: Dp, onOpenAlbum: (route: Str
             LaunchedEffect(Unit) { focus.requestFocus() }
         } else {
             FolioTopBar("Albums", subtitle = "${cards.size} album${if (cards.size == 1) "" else "s"}", actions = {
-                IconButton(onClick = { searching = true }) { Icon(Icons.Rounded.Search, "Search albums") }
+                IconButton(onClick = { DiscordPresence.trackAction("Searching Albums", "Finding an album"); searching = true }) { Icon(Icons.Rounded.Search, "Search albums") }
                 var menu by remember { mutableStateOf(false) }
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.SwapVert, "Sort albums") }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        CheckItem("Name", sort == 0) { sort = 0; menu = false }
-                        CheckItem("Most items", sort == 1) { sort = 1; menu = false }
-                        CheckItem("Recently updated", sort == 2) { sort = 2; menu = false }
+                        CheckItem("Name", sort == 0) { DiscordPresence.trackAction("Sorting Albums", "By name"); sort = 0; menu = false }
+                        CheckItem("Most items", sort == 1) { DiscordPresence.trackAction("Sorting Albums", "Most items first"); sort = 1; menu = false }
+                        CheckItem("Recently updated", sort == 2) { DiscordPresence.trackAction("Sorting Albums", "Recently updated"); sort = 2; menu = false }
                     }
                 }
             })
@@ -106,7 +113,12 @@ fun AlbumsScreen(vm: LibraryViewModel, bottomInset: Dp, onOpenAlbum: (route: Str
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomInset + 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                items(cards, key = { it.key }) { c -> AlbumCard(c) { onOpenAlbum(c.route) } }
+                items(cards, key = { it.key }) { c ->
+                    AnimatedVisibility(
+                        visible = true,
+                        enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.965f, animationSpec = tween(240)),
+                    ) { AlbumCard(c) { onOpenAlbum(c.route) } }
+                }
             }
         }
     }
@@ -123,7 +135,17 @@ fun searchFieldColors() = TextFieldDefaults.colors(
 @Composable
 private fun AlbumCard(c: AlbumCardData, onClick: () -> Unit) {
     val sizePx = rememberThumbSize(2)
-    Column(Modifier.clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClickLabel = "Open ${c.title}", onClick = onClick)) {
+    val interaction = remember(c.key) { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (pressed) 0.975f else 1f,
+        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = 520f),
+        label = "albumCardPress",
+    )
+    Column(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }.clip(RoundedCornerShape(20.dp)).clickable(
+        interactionSource = interaction, indication = androidx.compose.foundation.LocalIndication.current,
+        role = Role.Button, onClickLabel = "Open ${c.title}", onClick = onClick,
+    )) {
         MediaThumb(
             c.cover, sizePx,
             Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),

@@ -14,3 +14,15 @@ The native client requests the asset key `foliologo`. Upload the Folio logo in t
 
 ## Validation
 Source changes and archive contents were inspected. A local Gradle build could not be run because this environment cannot resolve `services.gradle.org` to download the configured Gradle 8.10.2 distribution. Run the repository's GitHub Actions workflow to perform the authoritative Android build.
+
+
+## Source update prepared in this handoff
+
+- Added stagger-friendly fade/scale entrance transitions and spring press feedback to album and collection cards.
+- Added semantic Rich Presence updates for album search/sort, selected-media share/favorite/collection/private-album/delete actions, and appearance/grid/quality/animation/haptic/RPC settings.
+- Kept the existing Inter typography and near-black Material palette; these already match Mochy's Inter-based typography and black/grey base palette.
+- The supplied rainbow logo image was pixel-identical to `app/src/main/res/drawable-nodpi/folio_original_logo.png` after normalizing image dimensions. The app header, launcher foreground, and splash already reference that resource, so this update does not replace it with a duplicate.
+
+## Discord large image note
+
+The native SDK header confirms `ActivityAssets.SetLargeImage(...)` and `Activity.SetAssets(...)` are the supported API, and the current native implementation uses both with the configured asset key `foliologo`. The SDK source can publish that key, but whether Discord renders the image depends on the asset being present under the exact same key in the Discord application used by the installed build. This source update does not claim a live Discord-side image-render test.

@@ -2,6 +2,8 @@
 
 package com.folio.gallery.ui.components
 
+import com.folio.gallery.DiscordPresence
+
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.IntentSender
@@ -150,14 +152,15 @@ fun SelectionActionBar(
         tonalElevation = 6.dp, shadowElevation = 8.dp,
     ) {
         Row(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { actions.share(selected) }) { Icon(Icons.Rounded.Share, "Share") }
-            IconButton(onClick = { vm.setFavorite(selected.map { it.id }, !allFav) }) {
+            IconButton(onClick = { DiscordPresence.trackAction("Sharing Photos", "Sharing ${selected.size} selected item${if (selected.size == 1) "" else "s"}"); actions.share(selected) }) { Icon(Icons.Rounded.Share, "Share") }
+            IconButton(onClick = { DiscordPresence.trackAction(if (allFav) "Removing Favorites" else "Saving Favorites", "${selected.size} selected item${if (selected.size == 1) "" else "s"}"); vm.setFavorite(selected.map { it.id }, !allFav) }) {
                 Icon(if (allFav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (allFav) "Remove from favorites" else "Add to favorites")
             }
-            IconButton(onClick = { pickCollection = true }) { Icon(Icons.Rounded.CreateNewFolder, "Add to collection") }
-            IconButton(onClick = { confirmVault = true }) { Icon(Icons.Rounded.Lock, "Move to private album") }
+            IconButton(onClick = { DiscordPresence.trackAction("Organizing Photos", "Choosing a collection"); pickCollection = true }) { Icon(Icons.Rounded.CreateNewFolder, "Add to collection") }
+            IconButton(onClick = { DiscordPresence.trackAction("Securing Photos", "Moving selected items to private album"); confirmVault = true }) { Icon(Icons.Rounded.Lock, "Move to private album") }
             extra?.invoke(this, selected)
             IconButton(onClick = {
+                DiscordPresence.trackAction("Deleting Photos", "${selected.size} selected item${if (selected.size == 1) "" else "s"}")
                 if (actions.needsOwnConfirmation(false)) confirmDelete = true
                 else actions.trash(selected) { ok -> if (ok) { message("Moved ${selected.size} to Recently deleted"); selection.clear() } }
             }) { Icon(Icons.Rounded.Delete, "Delete") }
@@ -209,6 +212,7 @@ fun SelectionActionBar(
                 SettingsRow(Icons.Rounded.Add, "New collection", onClick = { pickCollection = false; newCollection = true })
                 collections.forEach { c ->
                     SettingsRow(Icons.Rounded.Collections, c.name, onClick = {
+                        DiscordPresence.trackAction("Adding Photos to a Collection", c.name)
                         vm.addToCollection(c.id, selected.map { it.id })
                         message("Added to ${c.name}")
                         pickCollection = false

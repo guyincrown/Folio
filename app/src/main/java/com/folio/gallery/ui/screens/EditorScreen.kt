@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.folio.gallery.container
+import com.folio.gallery.DiscordPresence
 import com.folio.gallery.data.MediaFile
 import com.folio.gallery.domain.EditParams
 import com.folio.gallery.domain.ImageEdit
@@ -80,6 +81,7 @@ fun EditorScreen(item: MediaFile?, onClose: () -> Unit) {
     BackHandler { close() }
 
     fun save() {
+        DiscordPresence.trackAction("Saving an Edited Photo", item.name)
         saving = true
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
@@ -112,7 +114,7 @@ fun EditorScreen(item: MediaFile?, onClose: () -> Unit) {
                 },
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Rounded.Compare, "Hold to compare with original") }
-            IconButton(onClick = { params = EditParams() }, enabled = !params.isUnchanged) { Icon(Icons.Rounded.Restore, "Reset all changes") }
+            IconButton(onClick = { DiscordPresence.trackAction("Resetting Photo Edits", item.name); params = EditParams() }, enabled = !params.isUnchanged) { Icon(Icons.Rounded.Restore, "Reset all changes") }
             Button(onClick = { save() }, enabled = !params.isUnchanged && !saving && src != null, shape = RoundedCornerShape(14.dp), modifier = Modifier.padding(end = 8.dp)) {
                 if (saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary) else Text("Save copy")
             }
@@ -146,7 +148,7 @@ fun EditorScreen(item: MediaFile?, onClose: () -> Unit) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     Tool.entries.forEach { t ->
                         Column(
-                            Modifier.clickable { tool = t }.padding(horizontal = 16.dp, vertical = 6.dp),
+                            Modifier.clickable { DiscordPresence.trackAction("Editing Photo · ${t.label}", item.name); tool = t }.padding(horizontal = 16.dp, vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Icon(t.icon, null, tint = if (t == tool) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)

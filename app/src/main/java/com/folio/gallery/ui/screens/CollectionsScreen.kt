@@ -5,6 +5,11 @@ package com.folio.gallery.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -18,11 +23,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.folio.gallery.ui.components.*
+import com.folio.gallery.DiscordPresence
 import com.folio.gallery.ui.vm.LibraryViewModel
 
 /**
@@ -41,7 +48,7 @@ fun CollectionsScreen(vm: LibraryViewModel, bottomInset: Dp, onOpenFavorites: ()
 
     Column(Modifier.fillMaxSize()) {
         FolioTopBar("Collections", subtitle = "Saved inside Folio. Your files stay where they are.", actions = {
-            IconButton(onClick = { creating = true }) { Icon(Icons.Rounded.Add, "New collection") }
+            IconButton(onClick = { DiscordPresence.trackAction("Creating a Collection", "Organizing your memories"); creating = true }) { Icon(Icons.Rounded.Add, "New collection") }
         })
         LazyVerticalGrid(
             columns = GridCells.Adaptive(150.dp),
@@ -70,9 +77,13 @@ fun CollectionsScreen(vm: LibraryViewModel, bottomInset: Dp, onOpenFavorites: ()
                 }
             }
             items(collections, key = { "c${it.id}" }) { c ->
+                AnimatedVisibility(visible = true, enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.965f, animationSpec = tween(240))) {
                 val ids = items[c.id].orEmpty()
                 val present = ids.mapNotNull { byId[it] }
-                Column(Modifier.clip(RoundedCornerShape(22.dp)).clickable { onOpenCollection(c.id) }) {
+                val interaction = remember(c.id) { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                val pressed by interaction.collectIsPressedAsState()
+                val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.975f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = 520f), label = "collectionPress")
+                Column(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }.clip(RoundedCornerShape(22.dp)).clickable(interactionSource = interaction, indication = androidx.compose.foundation.LocalIndication.current) { DiscordPresence.trackAction("Opening a Collection", c.name); onOpenCollection(c.id) }) {
                     Box(
                         Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
                         contentAlignment = Alignment.Center,
@@ -85,10 +96,11 @@ fun CollectionsScreen(vm: LibraryViewModel, bottomInset: Dp, onOpenFavorites: ()
                     Text(c.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
                     Text("${present.size} item${if (present.size == 1) "" else "s"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
                 }
+                }
             }
         }
     }
-    if (creating) NameDialog("New collection", "", "Create", onDismiss = { creating = false }, onConfirm = { vm.createCollection(it); creating = false })
+    if (creating) NameDialog("New collection", "", "Create", onDismiss = { creating = false }, onConfirm = { DiscordPresence.trackAction("Creating a Collection", it); vm.createCollection(it); creating = false })
 }
 
 @Composable

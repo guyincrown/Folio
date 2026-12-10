@@ -33,6 +33,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.size.Size
 import com.folio.gallery.data.MediaFile
+import com.folio.gallery.DiscordPresence
 import com.folio.gallery.domain.Library
 import com.folio.gallery.ui.components.*
 import com.folio.gallery.ui.theme.LocalIsDark
@@ -157,13 +158,14 @@ fun ViewerScreen(
                     Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).navigationBarsPadding().padding(vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = { vm.setFavorite(listOf(current.id), !isFav) }) {
+                    IconButton(onClick = { DiscordPresence.trackAction(if (isFav) "Removing Favorite" else "Saving to Favorites", current.name); vm.setFavorite(listOf(current.id), !isFav) }) {
                         Icon(if (isFav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (isFav) "Remove from favorites" else "Add to favorites")
                     }
-                    IconButton(onClick = { actions.share(listOf(current)) }) { Icon(Icons.Rounded.Share, "Share") }
-                    if (!current.isVideo) IconButton(onClick = { onEdit(current.id) }) { Icon(Icons.Rounded.Tune, "Edit") }
-                    IconButton(onClick = { showInfo = true }) { Icon(Icons.Rounded.Info, "Details") }
+                    IconButton(onClick = { DiscordPresence.trackAction("Sharing a Memory", current.name); actions.share(listOf(current)) }) { Icon(Icons.Rounded.Share, "Share") }
+                    if (!current.isVideo) IconButton(onClick = { DiscordPresence.trackAction("Editing a Photo", current.name); onEdit(current.id) }) { Icon(Icons.Rounded.Tune, "Edit") }
+                    IconButton(onClick = { DiscordPresence.trackAction("Checking Photo Details", current.name); showInfo = true }) { Icon(Icons.Rounded.Info, "Details") }
                     IconButton(onClick = {
+                        DiscordPresence.trackAction("Organizing Gallery", "Moving ${current.name} to Recently Deleted")
                         if (actions.needsOwnConfirmation(false)) confirmDelete = true
                         else actions.trash(listOf(current)) { ok -> if (ok) message("Moved to Recently deleted") }
                     }) { Icon(Icons.Rounded.Delete, "Delete") }

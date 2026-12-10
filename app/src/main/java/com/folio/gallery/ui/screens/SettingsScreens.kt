@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.folio.gallery.R
+import com.folio.gallery.DiscordPresence
 import com.folio.gallery.data.prefs.Keys
 import com.folio.gallery.ui.components.*
 import com.folio.gallery.ui.theme.Accents
@@ -52,7 +53,7 @@ fun SettingsScreen(vm: LibraryViewModel, bottomInset: Dp, onNavigate: (String) -
             Column(Modifier.padding(horizontal = 20.dp)) {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     listOf("System", "Dark", "Light").forEachIndexed { i, label ->
-                        SegmentedButton(selected = s.themeMode == i, onClick = { vm.setSetting(Keys.themeMode, i) }, shape = SegmentedButtonDefaults.itemShape(i, 3)) { Text(label) }
+                        SegmentedButton(selected = s.themeMode == i, onClick = { DiscordPresence.trackAction("Changing Appearance", "$label theme"); vm.setSetting(Keys.themeMode, i) }, shape = SegmentedButtonDefaults.itemShape(i, 3)) { Text(label) }
                     }
                 }
                 Spacer(Modifier.height(18.dp))
@@ -65,7 +66,7 @@ fun SettingsScreen(vm: LibraryViewModel, bottomInset: Dp, onNavigate: (String) -
                         Box(
                             Modifier.size(38.dp).clip(CircleShape).background(c)
                                 .then(if (s.accent == i) Modifier.border(3.dp, MaterialTheme.colorScheme.onBackground, CircleShape) else Modifier)
-                                .clickable(onClickLabel = "Use ${a.name} accent") { vm.setSetting(Keys.accent, i) },
+                                .clickable(onClickLabel = "Use ${a.name} accent") { DiscordPresence.trackAction("Customizing Folio", "${a.name} accent"); vm.setSetting(Keys.accent, i) },
                             contentAlignment = Alignment.Center,
                         ) { if (s.accent == i) Icon(Icons.Rounded.Check, "${a.name}, selected", tint = MaterialTheme.colorScheme.onPrimary) }
                     }
@@ -77,22 +78,22 @@ fun SettingsScreen(vm: LibraryViewModel, bottomInset: Dp, onNavigate: (String) -
         item {
             Column(Modifier.padding(horizontal = 20.dp)) {
                 Text("Columns: ${s.columns}", style = MaterialTheme.typography.bodyLarge)
-                Slider(value = s.columns.toFloat(), onValueChange = { vm.setSetting(Keys.columns, it.toInt()) }, valueRange = 2f..6f, steps = 3)
+                Slider(value = s.columns.toFloat(), onValueChange = { DiscordPresence.trackAction("Customizing Photo Grid", "${it.toInt()} columns"); vm.setSetting(Keys.columns, it.toInt()) }, valueRange = 2f..6f, steps = 3)
                 Text("Thumbnail quality", style = MaterialTheme.typography.bodyLarge)
                 Text("Sharper thumbnails use more memory while scrolling.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     listOf("Fast", "Balanced", "Sharp").forEachIndexed { i, label ->
-                        SegmentedButton(selected = s.quality == i, onClick = { vm.setSetting(Keys.quality, i) }, shape = SegmentedButtonDefaults.itemShape(i, 3)) { Text(label) }
+                        SegmentedButton(selected = s.quality == i, onClick = { DiscordPresence.trackAction("Adjusting Photo Quality", "$label thumbnails"); vm.setSetting(Keys.quality, i) }, shape = SegmentedButtonDefaults.itemShape(i, 3)) { Text(label) }
                     }
                 }
             }
         }
 
         item { SectionLabel("Feel") }
-        item { SettingsRow(Icons.Rounded.Animation, "Animations", "Screen transitions and selection effects", trailing = { Switch(s.animations, { vm.setSetting(Keys.animations, it) }) }) }
-        item { SettingsRow(Icons.Rounded.Vibration, "Haptic feedback", "A small tick when you start selecting", trailing = { Switch(s.haptics, { vm.setSetting(Keys.haptics, it) }) }) }
-        item { SettingsRow(Icons.Rounded.Share, "Discord Rich Presence", "Show what you are doing in Folio", trailing = { Switch(s.discordPresence, { vm.setSetting(Keys.discordPresence, it) }) }) }
+        item { SettingsRow(Icons.Rounded.Animation, "Animations", "Screen transitions and selection effects", trailing = { Switch(s.animations, { DiscordPresence.trackAction("Customizing Folio", if (it) "Animations enabled" else "Animations disabled"); vm.setSetting(Keys.animations, it) }) }) }
+        item { SettingsRow(Icons.Rounded.Vibration, "Haptic feedback", "A small tick when you start selecting", trailing = { Switch(s.haptics, { DiscordPresence.trackAction("Customizing Folio", if (it) "Haptic feedback enabled" else "Haptic feedback disabled"); vm.setSetting(Keys.haptics, it) }) }) }
+        item { SettingsRow(Icons.Rounded.Share, "Discord Rich Presence", "Show what you are doing in Folio", trailing = { Switch(s.discordPresence, { DiscordPresence.trackAction("Discord Rich Presence", if (it) "Presence enabled" else "Presence disabled"); vm.setSetting(Keys.discordPresence, it) }) }) }
 
         item { SectionLabel("Privacy and storage") }
         item { SettingsRow(Icons.Rounded.Lock, "Private album", "Encrypted, locked behind your screen lock", { onNavigate("vault") }, trailing = chev) }
