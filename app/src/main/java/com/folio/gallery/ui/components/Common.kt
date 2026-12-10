@@ -9,6 +9,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -20,6 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
+import com.folio.gallery.R
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -69,15 +72,20 @@ fun FolioTopBar(
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
             }
         }
+        Image(
+            painter = painterResource(R.drawable.folio_original_logo),
+            contentDescription = "Folio",
+            modifier = Modifier.size(if (onBack == null) 29.dp else 25.dp).clip(RoundedCornerShape(9.dp)),
+        )
         Column(
-            Modifier.weight(1f).padding(start = if (onBack == null) 2.dp else 5.dp, end = 8.dp),
+            Modifier.weight(1f).padding(start = 11.dp, end = 8.dp),
             verticalArrangement = Arrangement.Center,
         ) {
             Text(
                 title,
                 style = MaterialTheme.typography.headlineSmall.copy(
                     fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                    letterSpacing = (-1.05).sp,
+                    letterSpacing = (-0.8).sp,
                     lineHeight = 30.sp,
                 ),
                 maxLines = 1,

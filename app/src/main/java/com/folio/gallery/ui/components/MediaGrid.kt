@@ -101,8 +101,8 @@ fun MediaGrid(
         modifier = modifier,
         state = state,
         contentPadding = contentPadding,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         items(
             entries,
@@ -176,7 +176,7 @@ fun MediaTile(
         }
         if (item.isVideo) {
             Row(
-                Modifier.align(Alignment.BottomEnd).padding(6.dp).clip(RoundedCornerShape(6.dp))
+                Modifier.align(Alignment.BottomEnd).padding(6.dp).clip(RoundedCornerShape(9.dp))
                     .background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 5.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

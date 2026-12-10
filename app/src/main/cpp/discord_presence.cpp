@@ -57,10 +57,14 @@ Java_com_folio_gallery_DiscordPresenceNative_update(JNIEnv* env, jobject, jstrin
     activity.SetType(discordpp::ActivityTypes::Playing);
     activity.SetDetails(limitText(fromJString(env, details)));
     activity.SetState(limitText(fromJString(env, state)));
+    // Use the exact asset key configured in the Discord Developer Portal.
     discordpp::ActivityAssets assets{};
-    assets.SetLargeImage(fromJString(env, image));
+    const std::string requestedImage = fromJString(env, image);
+    assets.SetLargeImage(requestedImage.empty() ? "foliologo" : requestedImage);
     assets.SetLargeText("Folio Gallery");
     activity.SetAssets(assets);
+    __android_log_print(ANDROID_LOG_INFO, TAG, "Publishing presence with large image asset key: %s",
+                        requestedImage.empty() ? "foliologo" : requestedImage.c_str());
     client->UpdateRichPresence(std::move(activity), [](discordpp::ClientResult result) {
         if (result.Successful()) logInfo("Rich Presence updated successfully");
         else __android_log_print(ANDROID_LOG_WARN, TAG, "Rich Presence update failed: %s", result.Error().c_str());

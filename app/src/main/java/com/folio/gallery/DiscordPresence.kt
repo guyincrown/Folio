@@ -64,7 +64,7 @@ object DiscordPresence {
     }
 
     /** Updates viewer/editor presence with the currently selected public media filename. */
-    fun updateForMedia(route: String?, mediaName: String?) {
+    fun updateForMedia(route: String?, mediaName: String?, isVideo: Boolean = false) {
         val isPrivate = route == "vault" || route?.startsWith("vaultview/") == true
         if (isPrivate) {
             lastDetails = "Private Activity"
@@ -72,9 +72,17 @@ object DiscordPresence {
             lastMediaName = null
         } else {
             val editing = route?.startsWith("editor/") == true
-            lastDetails = if (editing) "Editing a Photo" else "Viewing a Photo"
+            lastDetails = when {
+                editing -> "Editing a Photo"
+                isVideo -> "Watching a Video"
+                else -> "Viewing a Photo"
+            }
             lastMediaName = mediaName?.takeIf { it.isNotBlank() }
-            lastState = lastMediaName ?: if (editing) "In Folio Editor" else "Exploring gallery"
+            lastState = lastMediaName ?: when {
+                editing -> "In Folio Editor"
+                isVideo -> "Watching gallery videos"
+                else -> "Exploring gallery"
+            }
         }
         if (initialized && enabled) publish()
     }

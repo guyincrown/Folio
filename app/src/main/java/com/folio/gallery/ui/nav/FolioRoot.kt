@@ -79,15 +79,15 @@ fun FolioRoot(vm: LibraryViewModel, vaultVm: VaultViewModel, permissionActions: 
             val route = backStackEntry?.destination?.route
             val routeId = backStackEntry?.arguments?.getLong("id")
             val media by vm.sortedAll.collectAsState()
-            val currentMediaName = remember(media, routeId, route) {
+            val currentMedia = remember(media, routeId, route) {
                 if (route?.startsWith("viewer/") == true || route?.startsWith("editor/") == true)
-                    media?.firstOrNull { it.id == (routeId ?: -1L) }?.name
+                    media?.firstOrNull { it.id == (routeId ?: -1L) }
                 else null
             }
-            LaunchedEffect(route, settings.discordPresence, currentMediaName) {
+            LaunchedEffect(route, settings.discordPresence, currentMedia?.id, currentMedia?.name, currentMedia?.isVideo) {
                 DiscordPresence.setEnabled(settings.discordPresence)
                 if (route?.startsWith("viewer/") == true || route?.startsWith("editor/") == true) {
-                    DiscordPresence.updateForMedia(route, currentMediaName)
+                    DiscordPresence.updateForMedia(route, currentMedia?.name, currentMedia?.isVideo == true)
                 } else {
                     DiscordPresence.updateForRoute(route)
                 }

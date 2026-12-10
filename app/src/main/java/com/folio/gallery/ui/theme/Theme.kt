@@ -68,15 +68,15 @@ fun FolioTheme(settings: AppSettings, content: @Composable () -> Unit) {
     val accent = Accents[settings.accent.coerceIn(0, Accents.lastIndex)]
     val scheme = if (dark) darkColorScheme(
         primary = accent.dark, onPrimary = Color.Black,
-        primaryContainer = Color(0xFF1C3155), onPrimaryContainer = Color(0xFFDCE8FF),
-        secondary = Color(0xFF9EB8E8), onSecondary = Color(0xFF101827),
+        primaryContainer = Color(0xFF333333), onPrimaryContainer = Color(0xFFFFFFFF),
+        secondary = Color(0xFFB0B0B0), onSecondary = Color(0xFF000000),
         secondaryContainer = Color(0xFF2C2C2C), onSecondaryContainer = Color.White,
-        background = Color(0xFF090B10), onBackground = Color(0xFFF4F6FB),
-        surface = Color(0xFF0D1017), onSurface = Color(0xFFF4F6FB),
-        surfaceVariant = Color(0xFF171C27), onSurfaceVariant = Color(0xFFAAB3C4),
-        surfaceContainer = Color(0xFF111722), surfaceContainerHigh = Color(0xFF192131),
-        surfaceContainerHighest = Color(0xFF222D40), surfaceContainerLow = Color(0xFF0C111A),
-        surfaceContainerLowest = Color(0xFF080B11), outline = Color(0xFF39465B), outlineVariant = Color(0xFF252F40),
+        background = Color(0xFF000000), onBackground = Color(0xFFFFFFFF),
+        surface = Color(0xFF000000), onSurface = Color(0xFFFFFFFF),
+        surfaceVariant = Color(0xFF1A1A1A), onSurfaceVariant = Color(0xFFB0B0B0),
+        surfaceContainer = Color(0xFF111111), surfaceContainerHigh = Color(0xFF1A1A1A),
+        surfaceContainerHighest = Color(0xFF262626), surfaceContainerLow = Color(0xFF0D0D0D),
+        surfaceContainerLowest = Color(0xFF050505), outline = Color(0xFF404040), outlineVariant = Color(0xFF292929),
         error = Color(0xFFFF7A70),
     ) else lightColorScheme(
         primary = accent.light, onPrimary = Color.White,
