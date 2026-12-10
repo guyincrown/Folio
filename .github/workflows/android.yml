@@ -2,7 +2,7 @@ name: Build Folio APK
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: ["main", "master"]
   pull_request:
   workflow_dispatch:
 
@@ -14,6 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       HAS_KEYSTORE: ${{ secrets.FOLIO_KEYSTORE_BASE64 != '' }}
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -26,6 +27,10 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platform-tools
+          accept-android-sdk-licenses: true
 
       - name: Install SDK packages
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "build-tools;34.0.0"
@@ -35,7 +40,6 @@ jobs:
         with:
           gradle-version: "8.10.2"
 
-      # Always produces an installable APK, signed with the standard debug key.
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 
@@ -46,7 +50,6 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
-      # Release APK: only when you added your own signing key as repository secrets (see docs/SIGNING.md).
       - name: Decode signing key
         if: env.HAS_KEYSTORE == 'true'
         run: echo "${{ secrets.FOLIO_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/folio-release.jks"
