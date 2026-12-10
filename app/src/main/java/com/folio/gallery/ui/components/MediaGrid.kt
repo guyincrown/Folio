@@ -59,6 +59,7 @@ fun MediaThumb(item: MediaFile, sizePx: Int, modifier: Modifier = Modifier, cont
             .data(item.uri)
             .size(sizePx)
             .memoryCacheKey("t${item.id}_$sizePx")
+            .crossfade(120)
             .apply { if (item.isVideo) videoFrameMillis(1000) }
             .build()
     }
@@ -97,8 +98,8 @@ fun MediaGrid(
         modifier = modifier,
         state = state,
         contentPadding = contentPadding,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         items(
             entries,
@@ -153,12 +154,12 @@ fun MediaTile(
     onClick: () -> Unit, onLongClick: () -> Unit,
 ) {
     val anim = LocalSettings.current.animations
-    val scale by animateFloatAsState(if (selected) 0.86f else 1f, tween(if (anim) 140 else 0), label = "tileScale")
-    val radius by animateDpAsState(if (selected) 12.dp else 0.dp, tween(if (anim) 140 else 0), label = "tileRadius")
+    val scale by animateFloatAsState(if (selected) 0.94f else 1f, tween(if (anim) 160 else 0), label = "tileScale")
+    val radius by animateDpAsState(if (selected) 16.dp else 8.dp, tween(if (anim) 180 else 0), label = "tileRadius")
     val kind = if (item.isVideo) "Video" else "Photo"
 
     Box(
-        Modifier.aspectRatio(1f).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        Modifier.aspectRatio(1f).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .semantics { contentDescription = "$kind, ${item.name}"; this.selected = selected }
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
     ) {

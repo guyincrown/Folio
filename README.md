@@ -13,7 +13,11 @@ Package `com.folio.gallery` | min Android 8.0 (API 26) | target API 35
 3. When it finishes, download **Folio-debug-apk** from the run page and install it.
 4. Optional: add your own signing key to also get **Folio-release-apk**: see `docs/SIGNING.md`.
 
-Local build: open in Android Studio (Ladybug or newer, JDK 17) and run, or `gradle :app:assembleDebug` with Gradle 8.10.2.
+Local build: open in Android Studio (Ladybug or newer, JDK 17) and run, or use `./gradlew :app:assembleDebug` with the Android SDK installed.
+
+## Visual design
+
+Folio uses an Inter-based monochrome design system with a compact animated navigation dock, restrained screen transitions, rounded media thumbnails and consistent album/collection cards. See `docs/REFERENCE_AND_RPC.md` for the reference adaptation and current Discord RPC status.
 
 ## Features
 

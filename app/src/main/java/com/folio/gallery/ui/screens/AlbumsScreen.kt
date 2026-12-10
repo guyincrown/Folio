@@ -104,7 +104,7 @@ fun AlbumsScreen(vm: LibraryViewModel, bottomInset: Dp, onOpenAlbum: (route: Str
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(150.dp),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomInset + 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(18.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 items(cards, key = { it.key }) { c -> AlbumCard(c) { onOpenAlbum(c.route) } }
             }
@@ -123,10 +123,10 @@ fun searchFieldColors() = TextFieldDefaults.colors(
 @Composable
 private fun AlbumCard(c: AlbumCardData, onClick: () -> Unit) {
     val sizePx = rememberThumbSize(2)
-    Column(Modifier.clip(RoundedCornerShape(18.dp)).clickable(role = Role.Button, onClickLabel = "Open ${c.title}", onClick = onClick)) {
+    Column(Modifier.clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClickLabel = "Open ${c.title}", onClick = onClick)) {
         MediaThumb(
             c.cover, sizePx,
-            Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
         )
         Spacer(Modifier.height(8.dp))
         Text(c.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))

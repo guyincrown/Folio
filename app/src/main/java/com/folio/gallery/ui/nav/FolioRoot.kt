@@ -9,6 +9,20 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -18,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -68,32 +83,100 @@ fun FolioRoot(vm: LibraryViewModel, vaultVm: VaultViewModel, permissionActions: 
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 snackbarHost = { SnackbarHost(snack, if (isTab) Modifier else Modifier.navigationBarsPadding()) },
                 bottomBar = {
-                    if (isTab) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                        tabs.forEach { t ->
-                            NavigationBarItem(
-                                selected = route == t.route,
-                                onClick = {
-                                    nav.navigate(t.route) {
-                                        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                        launchSingleTop = true; restoreState = true
+                    if (isTab) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(start = 12.dp, end = 12.dp, top = 5.dp, bottom = 7.dp),
+                            shape = RoundedCornerShape(25.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().height(66.dp).padding(horizontal = 5.dp, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                tabs.forEach { t ->
+                                    val selected = route == t.route
+                                    val tint by animateColorAsState(
+                                        if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        spring(stiffness = 520f), label = "tabTint",
+                                    )
+                                    val pillWidth by androidx.compose.animation.core.animateDpAsState(
+                                        if (selected) 48.dp else 42.dp,
+                                        spring(dampingRatio = 0.72f, stiffness = 620f),
+                                        label = "tabPillWidth",
+                                    )
+                                    val iconScale by androidx.compose.animation.core.animateFloatAsState(
+                                        if (selected) 1f else 0.94f,
+                                        spring(dampingRatio = 0.68f, stiffness = 650f),
+                                        label = "tabIconScale",
+                                    )
+                                    val interaction = remember { MutableInteractionSource() }
+                                    Column(
+                                        Modifier.weight(1f).fillMaxHeight()
+                                            .clip(RoundedCornerShape(18.dp))
+                                            .clickable(interactionSource = interaction, indication = null) {
+                                                nav.navigate(t.route) {
+                                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                                                    launchSingleTop = true
+                                                    restoreState = true
+                                                }
+                                            }.padding(vertical = 1.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center,
+                                    ) {
+                                        Box(
+                                            Modifier.width(pillWidth).height(31.dp)
+                                                .clip(CircleShape)
+                                                .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                t.icon, null,
+                                                tint = tint,
+                                                modifier = Modifier.size(21.dp).graphicsLayer {
+                                                    scaleX = iconScale
+                                                    scaleY = iconScale
+                                                },
+                                            )
+                                        }
+                                        Spacer(Modifier.height(3.dp))
+                                        Text(
+                                            t.label,
+                                            color = tint,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 10.sp,
+                                                fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
+                                            ),
+                                            maxLines = 1,
+                                        )
                                     }
-                                },
-                                icon = { Icon(t.icon, null) }, label = { Text(t.label) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.primary, selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                ),
-                            )
+                                }
+                            }
                         }
                     }
                 },
             ) { inner ->
                 NavHost(
                     nav, startDestination = "photos", modifier = Modifier.padding(bottom = inner.calculateBottomPadding()),
-                    enterTransition = { if (anim) fadeIn(tween(200)) else EnterTransition.None },
-                    exitTransition = { if (anim) fadeOut(tween(120)) else ExitTransition.None },
-                    popEnterTransition = { if (anim) fadeIn(tween(200)) else EnterTransition.None },
-                    popExitTransition = { if (anim) fadeOut(tween(120)) else ExitTransition.None },
+                    enterTransition = {
+                        if (anim) fadeIn(tween(210)) + slideInHorizontally(tween(230)) { it / 28 }
+                        else EnterTransition.None
+                    },
+                    exitTransition = {
+                        if (anim) fadeOut(tween(150)) + slideOutHorizontally(tween(170)) { -it / 36 }
+                        else ExitTransition.None
+                    },
+                    popEnterTransition = {
+                        if (anim) fadeIn(tween(210)) + slideInHorizontally(tween(230)) { -it / 28 }
+                        else EnterTransition.None
+                    },
+                    popExitTransition = {
+                        if (anim) fadeOut(tween(150)) + slideOutHorizontally(tween(170)) { it / 36 }
+                        else ExitTransition.None
+                    },
                 ) {
                     val open: (String, Long) -> Unit = { source, id -> nav.navigate("viewer/${Uri.encode(source)}/$id") }
                     val back: () -> Unit = { nav.popBackStack() }

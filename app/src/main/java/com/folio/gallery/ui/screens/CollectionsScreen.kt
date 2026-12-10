@@ -46,7 +46,7 @@ fun CollectionsScreen(vm: LibraryViewModel, bottomInset: Dp, onOpenFavorites: ()
         LazyVerticalGrid(
             columns = GridCells.Adaptive(150.dp),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomInset + 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(18.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -72,9 +72,9 @@ fun CollectionsScreen(vm: LibraryViewModel, bottomInset: Dp, onOpenFavorites: ()
             items(collections, key = { "c${it.id}" }) { c ->
                 val ids = items[c.id].orEmpty()
                 val present = ids.mapNotNull { byId[it] }
-                Column(Modifier.clip(RoundedCornerShape(18.dp)).clickable { onOpenCollection(c.id) }) {
+                Column(Modifier.clip(RoundedCornerShape(22.dp)).clickable { onOpenCollection(c.id) }) {
                     Box(
-                        Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                        Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
                         contentAlignment = Alignment.Center,
                     ) {
                         val cover = present.maxByOrNull { it.sortTime }
@@ -93,7 +93,7 @@ fun CollectionsScreen(vm: LibraryViewModel, bottomInset: Dp, onOpenFavorites: ()
 
 @Composable
 private fun SpecialRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
-    Surface(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+    Surface(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).clickable(onClick = onClick), shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainer, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
                 Icon(icon, null, tint = MaterialTheme.colorScheme.primary)

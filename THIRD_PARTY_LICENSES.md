@@ -1,10 +1,12 @@
 # Third-party software
 
-Folio is built with the following open-source libraries. All are licensed under the Apache License 2.0
-(https://www.apache.org/licenses/LICENSE-2.0).
+Folio is built with these open-source libraries:
 
 - AndroidX: Compose (UI, Foundation, Material 3, Material Icons), Activity, Core, Core SplashScreen, Fragment, Lifecycle, Navigation, Room, DataStore, Biometric, ExifInterface, Media3 (ExoPlayer, UI, DataSource)
 - Coil and Coil Video (coil-kt)
 - Kotlin and kotlinx.coroutines (JetBrains)
+- Inter typeface: SIL Open Font License 1.1; license text is included at `app/src/main/res/font/OFL-1.1.txt`.
 
-No code, assets or branding from the Mochy-Music reference project are used.
+The supplied Mochy-Music reference declares GPL-3.0. Its application source and app artwork were not copied into Folio; the reference was used to guide visual styling. See `docs/REFERENCE_AND_RPC.md` for details.
+
+The supplied Discord Partner SDK AAR is not included in the distributable project because its archive did not contain a license or redistribution terms. No Discord SDK code or binary is bundled.

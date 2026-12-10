@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.folio.gallery.ui.theme.LocalSettings
 
 tailrec fun Context.findActivity(): Activity? = when (this) {
@@ -47,7 +48,7 @@ fun rememberHaptic(): () -> Unit {
     }
 }
 
-/** Page header used by every top-level screen. */
+/** Shared Folio header: strong editorial title, restrained metadata and consistent action spacing. */
 @Composable
 fun FolioTopBar(
     title: String,
@@ -57,16 +58,41 @@ fun FolioTopBar(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
-        modifier.fillMaxWidth().statusBarsPadding().padding(start = if (onBack == null) 20.dp else 8.dp, end = 8.dp)
-            .heightIn(min = 64.dp),
+        modifier.fillMaxWidth()
+            .statusBarsPadding()
+            .padding(start = if (onBack == null) 18.dp else 6.dp, end = 10.dp, top = 5.dp, bottom = 7.dp)
+            .heightIn(min = 76.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+            IconButton(onClick = onBack, modifier = Modifier.size(46.dp)) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
+            }
         }
-        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(
+            Modifier.weight(1f).padding(start = if (onBack == null) 2.dp else 5.dp, end = 8.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                title,
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    letterSpacing = (-1.05).sp,
+                    lineHeight = 30.sp,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.05.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         actions()
     }
