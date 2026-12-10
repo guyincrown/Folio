@@ -1,4 +1,4 @@
 <resources>
-    <color name="folio_ink">#FF0D0E11</color>
-    <color name="folio_icon_bg">#FF14161A</color>
+    <color name="folio_ink">#FF000000</color>
+    <color name="folio_icon_bg">#FF000000</color>
 </resources>

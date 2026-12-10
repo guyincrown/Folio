@@ -92,6 +92,7 @@ fun SettingsScreen(vm: LibraryViewModel, bottomInset: Dp, onNavigate: (String) -
         item { SectionLabel("Feel") }
         item { SettingsRow(Icons.Rounded.Animation, "Animations", "Screen transitions and selection effects", trailing = { Switch(s.animations, { vm.setSetting(Keys.animations, it) }) }) }
         item { SettingsRow(Icons.Rounded.Vibration, "Haptic feedback", "A small tick when you start selecting", trailing = { Switch(s.haptics, { vm.setSetting(Keys.haptics, it) }) }) }
+        item { SettingsRow(Icons.Rounded.Share, "Discord Rich Presence", "Show what you are doing in Folio", trailing = { Switch(s.discordPresence, { vm.setSetting(Keys.discordPresence, it) }) }) }
 
         item { SectionLabel("Privacy and storage") }
         item { SettingsRow(Icons.Rounded.Lock, "Private album", "Encrypted, locked behind your screen lock", { onNavigate("vault") }, trailing = chev) }

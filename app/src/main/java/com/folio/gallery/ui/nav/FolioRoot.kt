@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.animateColorAsState
@@ -74,6 +75,10 @@ fun FolioRoot(vm: LibraryViewModel, vaultVm: VaultViewModel, permissionActions: 
             val nav = rememberNavController()
             val gate = rememberVaultGate(vaultVm)
             val route = nav.currentBackStackEntryAsState().value?.destination?.route
+            LaunchedEffect(route, settings.discordPresence) {
+                DiscordPresence.setEnabled(settings.discordPresence)
+                DiscordPresence.updateForRoute(route)
+            }
             val isTab = tabs.any { it.route == route }
             val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             val anim = settings.animations
@@ -162,20 +167,32 @@ fun FolioRoot(vm: LibraryViewModel, vaultVm: VaultViewModel, permissionActions: 
                 NavHost(
                     nav, startDestination = "photos", modifier = Modifier.padding(bottom = inner.calculateBottomPadding()),
                     enterTransition = {
-                        if (anim) fadeIn(tween(210)) + slideInHorizontally(tween(230)) { it / 28 }
-                        else EnterTransition.None
+                        if (anim) {
+                            fadeIn(tween(260)) +
+                                slideInHorizontally(spring(dampingRatio = 0.86f, stiffness = 420f)) { it / 5 } +
+                                scaleIn(initialScale = 0.975f, animationSpec = spring(dampingRatio = 0.82f, stiffness = 430f))
+                        } else EnterTransition.None
                     },
                     exitTransition = {
-                        if (anim) fadeOut(tween(150)) + slideOutHorizontally(tween(170)) { -it / 36 }
-                        else ExitTransition.None
+                        if (anim) {
+                            fadeOut(tween(150)) +
+                                slideOutHorizontally(tween(190)) { -it / 18 } +
+                                scaleOut(targetScale = 0.985f, animationSpec = tween(170))
+                        } else ExitTransition.None
                     },
                     popEnterTransition = {
-                        if (anim) fadeIn(tween(210)) + slideInHorizontally(tween(230)) { -it / 28 }
-                        else EnterTransition.None
+                        if (anim) {
+                            fadeIn(tween(260)) +
+                                slideInHorizontally(spring(dampingRatio = 0.86f, stiffness = 420f)) { -it / 5 } +
+                                scaleIn(initialScale = 0.975f, animationSpec = spring(dampingRatio = 0.82f, stiffness = 430f))
+                        } else EnterTransition.None
                     },
                     popExitTransition = {
-                        if (anim) fadeOut(tween(150)) + slideOutHorizontally(tween(170)) { it / 36 }
-                        else ExitTransition.None
+                        if (anim) {
+                            fadeOut(tween(150)) +
+                                slideOutHorizontally(tween(190)) { it / 18 } +
+                                scaleOut(targetScale = 0.985f, animationSpec = tween(170))
+                        } else ExitTransition.None
                     },
                 ) {
                     val open: (String, Long) -> Unit = { source, id -> nav.navigate("viewer/${Uri.encode(source)}/$id") }

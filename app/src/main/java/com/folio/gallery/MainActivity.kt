@@ -15,6 +15,10 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.folio.gallery.data.Access
 import com.folio.gallery.ui.components.PermissionActions
@@ -31,6 +35,12 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        DiscordPresence.initialize(this)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (true) { DiscordPresence.pumpCallbacks(); delay(100) }
+            }
+        }
         enableEdgeToEdge()
         setContent {
             var deniedBefore by rememberSaveable { mutableStateOf(false) }
@@ -65,8 +75,19 @@ class MainActivity : FragmentActivity() {
     }
 
     /** The private album locks whenever Folio leaves the foreground. */
+    override fun onResume() {
+        super.onResume()
+        DiscordPresence.onForeground(this)
+    }
+
     override fun onStop() {
+        DiscordPresence.onBackground()
         super.onStop()
         vaultVm.lock()
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) DiscordPresence.shutdown()
+        super.onDestroy()
     }
 }

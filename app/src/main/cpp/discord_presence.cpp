@@ -1,0 +1,81 @@
+#define DISCORDPP_IMPLEMENTATION
+#include "discordpp.h"
+#include <jni.h>
+#include <android/log.h>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <utility>
+
+namespace {
+constexpr const char* TAG = "FolioDiscordNative";
+std::shared_ptr<discordpp::Client> gClient;
+std::mutex gMutex;
+void logInfo(const char* message) { __android_log_print(ANDROID_LOG_INFO, TAG, "%s", message); }
+std::string fromJString(JNIEnv* env, jstring value) {
+    if (!value) return {};
+    const char* chars = env->GetStringUTFChars(value, nullptr);
+    std::string result = chars ? chars : "";
+    if (chars) env->ReleaseStringUTFChars(value, chars);
+    return result;
+}
+std::string limitText(std::string value) {
+    if (value.size() > 120) value.resize(120);
+    return value;
+}
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_folio_gallery_DiscordPresenceNative_initialize(JNIEnv*, jobject, jlong applicationId) {
+    std::lock_guard<std::mutex> lock(gMutex);
+    try {
+        if (!gClient) gClient = std::make_shared<discordpp::Client>();
+        gClient->SetApplicationId(static_cast<uint64_t>(applicationId));
+        logInfo("Discord Social SDK client initialized for direct Rich Presence");
+        return JNI_TRUE;
+    } catch (...) {
+        __android_log_print(ANDROID_LOG_ERROR, TAG, "SDK initialization threw an exception");
+        return JNI_FALSE;
+    }
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_folio_gallery_DiscordPresenceNative_update(JNIEnv* env, jobject, jstring details, jstring state, jstring image) {
+    std::shared_ptr<discordpp::Client> client;
+    { std::lock_guard<std::mutex> lock(gMutex); client = gClient; }
+    if (!client) return;
+    discordpp::Activity activity{};
+    activity.SetName("Folio");
+    activity.SetType(discordpp::ActivityTypes::Playing);
+    activity.SetDetails(limitText(fromJString(env, details)));
+    activity.SetState(limitText(fromJString(env, state)));
+    discordpp::ActivityAssets assets{};
+    assets.SetLargeImage(fromJString(env, image));
+    assets.SetLargeText("Folio Gallery");
+    activity.SetAssets(assets);
+    client->UpdateRichPresence(std::move(activity), [](discordpp::ClientResult result) {
+        if (result.Successful()) logInfo("Rich Presence updated successfully");
+        else __android_log_print(ANDROID_LOG_WARN, TAG, "Rich Presence update failed: %s", result.Error().c_str());
+    });
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_folio_gallery_DiscordPresenceNative_clear(JNIEnv*, jobject) {
+    std::shared_ptr<discordpp::Client> client;
+    { std::lock_guard<std::mutex> lock(gMutex); client = gClient; }
+    if (client) client->ClearRichPresence();
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_folio_gallery_DiscordPresenceNative_runCallbacks(JNIEnv*, jobject) {
+    discordpp::RunCallbacks();
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_folio_gallery_DiscordPresenceNative_shutdown(JNIEnv*, jobject) {
+    std::lock_guard<std::mutex> lock(gMutex);
+    if (gClient) {
+        gClient->ClearRichPresence();
+        gClient.reset();
+    }
+}

@@ -17,6 +17,7 @@ data class AppSettings(
     val animations: Boolean = true,
     val haptics: Boolean = true,
     val sortNewest: Boolean = true,
+    val discordPresence: Boolean = true,
 )
 
 object Keys {
@@ -27,6 +28,7 @@ object Keys {
     val animations = booleanPreferencesKey("animations")
     val haptics = booleanPreferencesKey("haptics")
     val sortNewest = booleanPreferencesKey("sort_newest")
+    val discordPresence = booleanPreferencesKey("discord_presence")
 }
 
 class SettingsRepository(private val context: Context) {
@@ -40,6 +42,7 @@ class SettingsRepository(private val context: Context) {
             animations = p[Keys.animations] ?: d.animations,
             haptics = p[Keys.haptics] ?: d.haptics,
             sortNewest = p[Keys.sortNewest] ?: d.sortNewest,
+            discordPresence = p[Keys.discordPresence] ?: d.discordPresence,
         )
     }
 

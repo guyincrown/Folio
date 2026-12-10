@@ -11,6 +11,7 @@ val keystorePath: String? = System.getenv("FOLIO_KEYSTORE_PATH")
 android {
     namespace = "com.folio.gallery"
     compileSdk = 35
+    ndkVersion = "27.2.12479018"
 
     defaultConfig {
         applicationId = "com.folio.gallery"
@@ -18,6 +19,8 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86") }
+        externalNativeBuild { cmake { cppFlags += "-std=c++17" } }
     }
 
     signingConfigs {
@@ -40,7 +43,18 @@ android {
         }
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        prefab = true
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -55,6 +69,7 @@ android {
 }
 
 dependencies {
+    implementation(files("libs/discord_partner_sdk.aar"))
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
