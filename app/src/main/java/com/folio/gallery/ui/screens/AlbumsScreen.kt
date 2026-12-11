@@ -13,7 +13,14 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import com.folio.gallery.PresenceAction
+import com.folio.gallery.ui.theme.Folio
+import com.folio.gallery.ui.theme.FolioShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -73,32 +80,32 @@ fun AlbumsScreen(vm: LibraryViewModel, bottomInset: Dp, onOpenAlbum: (route: Str
     }
 
     Column(Modifier.fillMaxSize()) {
-        if (searching) {
-            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp).heightIn(min = 64.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                IconButton(onClick = { searching = false; query = "" }) { Icon(Icons.Rounded.Close, "Close search") }
-                TextField(
-                    value = query, onValueChange = { query = it; if (it.isNotBlank()) DiscordPresence.trackAction("Searching Albums", it) }, singleLine = true,
-                    placeholder = { Text("Search albums") }, modifier = Modifier.weight(1f).focusRequester(focus),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = searchFieldColors(),
-                    keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = {}),
-                )
-            }
-            LaunchedEffect(Unit) { focus.requestFocus() }
-        } else {
-            FolioTopBar("Albums", subtitle = "${cards.size} album${if (cards.size == 1) "" else "s"}", actions = {
-                IconButton(onClick = { DiscordPresence.trackAction("Searching Albums", "Finding an album"); searching = true }) { Icon(Icons.Rounded.Search, "Search albums") }
-                var menu by remember { mutableStateOf(false) }
-                Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.SwapVert, "Sort albums") }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        CheckItem("Name", sort == 0) { DiscordPresence.trackAction("Sorting Albums", "By name"); sort = 0; menu = false }
-                        CheckItem("Most items", sort == 1) { DiscordPresence.trackAction("Sorting Albums", "Most items first"); sort = 1; menu = false }
-                        CheckItem("Recently updated", sort == 2) { DiscordPresence.trackAction("Sorting Albums", "Recently updated"); sort = 2; menu = false }
-                    }
+        AnimatedContent(
+            searching,
+            transitionSpec = { (fadeIn(tween(200)) + slideInVertically { -it / 3 }) togetherWith fadeOut(tween(120)) },
+            label = "albumsHeader",
+        ) { isSearching ->
+            if (isSearching) {
+                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp).heightIn(min = 60.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    FolioIconButton(Icons.Rounded.Close, "Close search", { searching = false; query = "" })
+                    Spacer(Modifier.width(10.dp))
+                    FolioSearchField(query, { query = it }, "Search albums", Modifier.weight(1f).focusRequester(focus))
                 }
-            })
+                LaunchedEffect(Unit) { focus.requestFocus() }
+            } else {
+                FolioTopBar("Albums", subtitle = "${cards.size} album${if (cards.size == 1) "" else "s"}", actions = {
+                    FolioIconButton(Icons.Rounded.Search, "Search albums", { DiscordPresence.track(PresenceAction.SearchAlbums, "Finding an album"); searching = true })
+                    var menu by remember { mutableStateOf(false) }
+                    Box {
+                        FolioIconButton(Icons.Rounded.SwapVert, "Sort albums", { menu = true })
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            CheckItem("Name", sort == 0) { DiscordPresence.track(PresenceAction.SortAlbums, "By name"); sort = 0; menu = false }
+                            CheckItem("Most items", sort == 1) { DiscordPresence.track(PresenceAction.SortAlbums, "Most items first"); sort = 1; menu = false }
+                            CheckItem("Recently updated", sort == 2) { DiscordPresence.track(PresenceAction.SortAlbums, "Recently updated"); sort = 2; menu = false }
+                        }
+                    }
+                })
+            }
         }
 
         if (cards.isEmpty()) {
@@ -111,49 +118,35 @@ fun AlbumsScreen(vm: LibraryViewModel, bottomInset: Dp, onOpenAlbum: (route: Str
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(150.dp),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomInset + 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                items(cards, key = { it.key }) { c ->
-                    AnimatedVisibility(
-                        visible = true,
-                        enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.965f, animationSpec = tween(240)),
-                    ) { AlbumCard(c) { onOpenAlbum(c.route) } }
+                itemsIndexed(cards, key = { _, it -> it.key }) { i, c ->
+                    AlbumCard(c, Modifier.animateItem().revealOnAppear(c.key, delayMs = (i.coerceAtMost(10)) * 30)) { onOpenAlbum(c.route) }
                 }
             }
         }
     }
 }
 
-@Composable
-fun searchFieldColors() = TextFieldDefaults.colors(
-    focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-    unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-)
 
 @Composable
-private fun AlbumCard(c: AlbumCardData, onClick: () -> Unit) {
+private fun AlbumCard(c: AlbumCardData, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val sizePx = rememberThumbSize(2)
     val interaction = remember(c.key) { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (pressed) 0.975f else 1f,
-        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = 520f),
-        label = "albumCardPress",
-    )
-    Column(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }.clip(RoundedCornerShape(20.dp)).clickable(
-        interactionSource = interaction, indication = androidx.compose.foundation.LocalIndication.current,
-        role = Role.Button, onClickLabel = "Open ${c.title}", onClick = onClick,
-    )) {
+    Column(
+        modifier.pressBounce(interaction, 0.96f).clip(FolioShape.card).clickable(
+            interactionSource = interaction, indication = null,
+            role = Role.Button, onClickLabel = "Open ${c.title}", onClick = onClick,
+        ),
+    ) {
         MediaThumb(
             c.cover, sizePx,
-            Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            Modifier.fillMaxWidth().aspectRatio(1f).clip(FolioShape.card).background(Folio.colors.tile),
         )
-        Spacer(Modifier.height(8.dp))
-        Text(c.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
+        Spacer(Modifier.height(10.dp))
+        Text(c.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
         Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("${c.count} item${if (c.count == 1) "" else "s"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${c.count} item${if (c.count == 1) "" else "s"}", style = MaterialTheme.typography.bodySmall, color = Folio.colors.muted)
             if (c.virtual) Tag("All videos")
         }
     }

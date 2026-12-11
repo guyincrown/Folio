@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Reading photos and videos. Exactly one of these sets applies per Android version. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
@@ -12,6 +13,14 @@
 
     <!-- Discord Rich Presence is optional; the gallery remains usable offline. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The Discord SDK also declares voice-chat permissions. Folio only uses Rich Presence, so they are removed. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" tools:node="remove" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" tools:node="remove" />
+    <uses-permission android:name="android.permission.BLUETOOTH" tools:node="remove" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" tools:node="remove" />
     <queries>
         <package android:name="com.discord" />
         <package android:name="com.discord.debug" />
@@ -37,5 +46,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Voice-call service from the Discord SDK; not used by Rich Presence. -->
+        <service android:name="com.discord.socialsdk.ForegroundService" tools:node="remove" />
     </application>
 </manifest>

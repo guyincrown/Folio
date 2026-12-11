@@ -5,6 +5,9 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+// Built APKs are named Folio-debug.apk / Folio-release.apk.
+base { archivesName.set("Folio") }
+
 // Release signing is read from environment variables so no secret ever lives in the repo.
 val keystorePath: String? = System.getenv("FOLIO_KEYSTORE_PATH")
 
@@ -17,8 +20,8 @@ android {
         applicationId = "com.folio.gallery"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86") }
         externalNativeBuild { cmake { cppFlags += "-std=c++17" } }
     }

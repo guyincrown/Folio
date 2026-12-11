@@ -4,9 +4,16 @@ package com.folio.gallery.ui.screens
 
 import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.*
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import com.folio.gallery.PresenceAction
+import com.folio.gallery.ui.theme.Folio
+import com.folio.gallery.ui.theme.FolioShape
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -103,6 +110,9 @@ fun ViewerScreen(
         if (showBars) controller.show(WindowInsetsCompat.Type.systemBars()) else controller.hide(WindowInsetsCompat.Type.systemBars())
     }
     LaunchedEffect(current.id) { zoomed = false }
+    // Discord: the item actually on screen. Swiping to a video switches to "Watching a Video".
+    var videoPaused by remember(current.id) { mutableStateOf(false) }
+    LaunchedEffect(current.id, current.isVideo, videoPaused) { DiscordPresence.onMedia(current.name, current.isVideo, paused = videoPaused) }
 
     BackHandler(fullscreen) {
         fullscreen = false
@@ -119,6 +129,7 @@ fun ViewerScreen(
             if (item.isVideo) {
                 VideoPage(
                     item, active = page == pager.settledPage, fullscreen = fullscreen,
+                    onPlayingChanged = { playing -> if (item.id == current.id) videoPaused = !playing },
                     onFullscreen = { fs ->
                         fullscreen = fs
                         activity?.requestedOrientation =
@@ -136,39 +147,67 @@ fun ViewerScreen(
         }
 
         CompositionLocalProvider(LocalContentColor provides Color.White) {
-            AnimatedVisibility(showBars, Modifier.align(Alignment.TopCenter), enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(
+                showBars, Modifier.align(Alignment.TopCenter),
+                enter = fadeIn(tween(200)) + slideInVertically(tween(260)) { -it / 2 },
+                exit = fadeOut(tween(160)) + slideOutVertically(tween(200)) { -it / 2 },
+            ) {
                 Row(
-                    Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).statusBarsPadding().padding(horizontal = 4.dp).heightIn(min = 60.dp),
+                    Modifier.fillMaxWidth()
+                        .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent)))
+                        .statusBarsPadding().padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
-                    Column(Modifier.weight(1f)) {
-                        Text(current.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                        Text(
-                            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(current.sortTime)),
-                            style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f),
-                        )
+                    ViewerButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack)
+                    Spacer(Modifier.width(12.dp))
+                    AnimatedContent(current, Modifier.weight(1f), transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, contentKey = { it.id }, label = "viewerTitle") { item ->
+                        Column {
+                            Text(item.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(
+                                DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(item.sortTime)),
+                                style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f),
+                            )
+                        }
                     }
-                    Text("${pager.currentPage + 1} / ${items.size}", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(end = 12.dp))
+                    Text(
+                        "${pager.currentPage + 1} / ${items.size}", style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.clip(FolioShape.pill).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
                 }
             }
-            AnimatedVisibility(showBars, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(
+                showBars, Modifier.align(Alignment.BottomCenter),
+                enter = fadeIn(tween(200)) + slideInVertically(spring(dampingRatio = 0.8f, stiffness = 420f)) { it },
+                exit = fadeOut(tween(160)) + slideOutVertically(tween(200)) { it },
+            ) {
                 val isFav = current.id in favorites
-                Row(
-                    Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).navigationBarsPadding().padding(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = { DiscordPresence.trackAction(if (isFav) "Removing Favorite" else "Saving to Favorites", current.name); vm.setFavorite(listOf(current.id), !isFav) }) {
-                        Icon(if (isFav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (isFav) "Remove from favorites" else "Add to favorites")
+                Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 10.dp), contentAlignment = Alignment.Center) {
+                    Row(
+                        Modifier.clip(FolioShape.pill).background(Color(0xE6131313))
+                            .border(1.dp, Color.White.copy(alpha = 0.08f), FolioShape.pill)
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FavoriteIconButton(isFav, filled = false, tint = Color.White) {
+                            DiscordPresence.track(if (isFav) PresenceAction.Unfavorite else PresenceAction.Favorite, current.name)
+                            vm.setFavorite(listOf(current.id), !isFav)
+                        }
+                        FolioIconButton(Icons.Rounded.Share, "Share", {
+                            DiscordPresence.track(if (current.isVideo) PresenceAction.ShareVideo else PresenceAction.Share, current.name)
+                            actions.share(listOf(current))
+                        }, filled = false, tint = Color.White)
+                        if (!current.isVideo) FolioIconButton(Icons.Rounded.Tune, "Edit", {
+                            DiscordPresence.track(PresenceAction.EditTool, current.name); onEdit(current.id)
+                        }, filled = false, tint = Color.White)
+                        FolioIconButton(Icons.Rounded.Info, "Details", {
+                            DiscordPresence.track(PresenceAction.Details, current.name); showInfo = true
+                        }, filled = false, tint = Color.White)
+                        FolioIconButton(Icons.Rounded.Delete, "Delete", {
+                            DiscordPresence.track(PresenceAction.Delete, current.name)
+                            if (actions.needsOwnConfirmation(false)) confirmDelete = true
+                            else actions.trash(listOf(current)) { ok -> if (ok) message("Moved to Recently deleted") }
+                        }, filled = false, tint = Color.White)
                     }
-                    IconButton(onClick = { DiscordPresence.trackAction("Sharing a Memory", current.name); actions.share(listOf(current)) }) { Icon(Icons.Rounded.Share, "Share") }
-                    if (!current.isVideo) IconButton(onClick = { DiscordPresence.trackAction("Editing a Photo", current.name); onEdit(current.id) }) { Icon(Icons.Rounded.Tune, "Edit") }
-                    IconButton(onClick = { DiscordPresence.trackAction("Checking Photo Details", current.name); showInfo = true }) { Icon(Icons.Rounded.Info, "Details") }
-                    IconButton(onClick = {
-                        DiscordPresence.trackAction("Organizing Gallery", "Moving ${current.name} to Recently Deleted")
-                        if (actions.needsOwnConfirmation(false)) confirmDelete = true
-                        else actions.trash(listOf(current)) { ok -> if (ok) message("Moved to Recently deleted") }
-                    }) { Icon(Icons.Rounded.Delete, "Delete") }
                 }
             }
         }
@@ -185,12 +224,17 @@ fun ViewerScreen(
 }
 
 @Composable
-private fun VideoPage(item: MediaFile, active: Boolean, fullscreen: Boolean, onFullscreen: (Boolean) -> Unit) {
+private fun ViewerButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    FolioIconButton(icon, label, onClick, filled = false, tint = Color.White, modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.14f)))
+}
+
+@Composable
+private fun VideoPage(item: MediaFile, active: Boolean, fullscreen: Boolean, onPlayingChanged: (Boolean) -> Unit, onFullscreen: (Boolean) -> Unit) {
     // Keeps the player clear of the bottom action bar when not full screen.
-    val bottomPad = if (fullscreen) 0.dp else 64.dp
+    val bottomPad = if (fullscreen) 0.dp else 76.dp
     Box(Modifier.fillMaxSize().padding(bottom = bottomPad).then(if (fullscreen) Modifier else Modifier.navigationBarsPadding()), contentAlignment = Alignment.Center) {
         if (active) {
-            VideoPlayer(item.uri, Modifier.fillMaxSize(), onFullscreenToggle = onFullscreen)
+            VideoPlayer(item.uri, Modifier.fillMaxSize(), onFullscreenToggle = onFullscreen, onPlayingChanged = onPlayingChanged)
         } else {
             MediaThumb(item, 720, Modifier.fillMaxSize(), ContentScale.Fit)
             Icon(Icons.Rounded.PlayArrow, "Video", Modifier.size(56.dp), tint = Color.White.copy(alpha = 0.9f))
@@ -220,7 +264,7 @@ fun MediaInfoSheet(item: MediaFile, onDismiss: () -> Unit) {
             } catch (_: Exception) { emptyList() }
         }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    FolioSheet(onDismiss = onDismiss) {
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
             Text("Details", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 12.dp))
             val rows = buildList {
@@ -237,10 +281,12 @@ fun MediaInfoSheet(item: MediaFile, onDismiss: () -> Unit) {
                 if (item.folderPath.isNotBlank()) add("Location" to item.folderPath)
                 addAll(exif)
             }
-            rows.forEach { (k, v) ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                    Text(k, Modifier.width(96.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(v, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Column(Modifier.clip(FolioShape.card).background(Folio.colors.tileHigh).padding(horizontal = 16.dp, vertical = 8.dp).animateContentSize()) {
+                rows.forEach { (k, v) ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
+                        Text(k, Modifier.width(96.dp), style = MaterialTheme.typography.bodyMedium, color = Folio.colors.muted)
+                        Text(v, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
         }

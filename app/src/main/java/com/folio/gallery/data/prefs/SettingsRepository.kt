@@ -18,6 +18,8 @@ data class AppSettings(
     val haptics: Boolean = true,
     val sortNewest: Boolean = true,
     val discordPresence: Boolean = true,
+    /** Show the open photo/video file name on Discord. Private album items are never shown regardless. */
+    val discordFileNames: Boolean = true,
 )
 
 object Keys {
@@ -29,6 +31,7 @@ object Keys {
     val haptics = booleanPreferencesKey("haptics")
     val sortNewest = booleanPreferencesKey("sort_newest")
     val discordPresence = booleanPreferencesKey("discord_presence")
+    val discordFileNames = booleanPreferencesKey("discord_file_names")
 }
 
 class SettingsRepository(private val context: Context) {
@@ -43,6 +46,7 @@ class SettingsRepository(private val context: Context) {
             haptics = p[Keys.haptics] ?: d.haptics,
             sortNewest = p[Keys.sortNewest] ?: d.sortNewest,
             discordPresence = p[Keys.discordPresence] ?: d.discordPresence,
+            discordFileNames = p[Keys.discordFileNames] ?: d.discordFileNames,
         )
     }
 

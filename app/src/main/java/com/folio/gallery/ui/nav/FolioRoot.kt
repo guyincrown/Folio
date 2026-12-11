@@ -4,7 +4,10 @@ package com.folio.gallery.ui.nav
 
 import android.net.Uri
 import com.folio.gallery.DiscordPresence
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -28,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -48,21 +52,23 @@ import com.folio.gallery.domain.Library
 import com.folio.gallery.ui.components.*
 import com.folio.gallery.ui.screens.*
 import com.folio.gallery.ui.theme.FolioTheme
+import com.folio.gallery.ui.theme.FolioShape
+import com.folio.gallery.PresenceAction
 import com.folio.gallery.ui.theme.LocalMessage
 import com.folio.gallery.ui.theme.LocalSettings
 import com.folio.gallery.ui.vm.LibraryViewModel
 import com.folio.gallery.ui.vm.VaultViewModel
 import kotlinx.coroutines.launch
 
-private class Tab(val route: String, val label: String, val icon: ImageVector)
-
 private val tabs = listOf(
-    Tab("photos", "Photos", Icons.Rounded.PhotoLibrary),
-    Tab("albums", "Albums", Icons.Rounded.Folder),
-    Tab("collections", "Collections", Icons.Rounded.Collections),
-    Tab("search", "Search", Icons.Rounded.Search),
-    Tab("settings", "Settings", Icons.Rounded.Settings),
+    NavTab("photos", "Photos", Icons.Outlined.PhotoLibrary, Icons.Rounded.PhotoLibrary),
+    NavTab("albums", "Albums", Icons.Outlined.Folder, Icons.Rounded.Folder),
+    NavTab("collections", "Collections", Icons.Outlined.Collections, Icons.Rounded.Collections),
+    NavTab("search", "Search", Icons.Outlined.Search, Icons.Rounded.Search),
+    NavTab("settings", "Settings", Icons.Outlined.Settings, Icons.Rounded.Settings),
 )
+private val tabRoutes = tabs.map { it.route }.toSet()
+private fun String?.isViewer() = this?.startsWith("viewer/") == true || this?.startsWith("vaultview/") == true
 
 @Composable
 fun FolioRoot(vm: LibraryViewModel, vaultVm: VaultViewModel, permissionActions: PermissionActions) {
@@ -77,147 +83,66 @@ fun FolioRoot(vm: LibraryViewModel, vaultVm: VaultViewModel, permissionActions: 
             val gate = rememberVaultGate(vaultVm)
             val backStackEntry by nav.currentBackStackEntryAsState()
             val route = backStackEntry?.destination?.route
-            val routeId = backStackEntry?.arguments?.getLong("id")
-            val media by vm.sortedAll.collectAsState()
-            val currentMedia = remember(media, routeId, route) {
-                if (route?.startsWith("viewer/") == true || route?.startsWith("editor/") == true)
-                    media?.firstOrNull { it.id == (routeId ?: -1L) }
-                else null
-            }
-            LaunchedEffect(route, settings.discordPresence, currentMedia?.id, currentMedia?.name, currentMedia?.isVideo) {
+
+            // Discord: preferences and the current screen. Viewer and editor report their exact item themselves.
+            LaunchedEffect(settings.discordPresence, settings.discordFileNames) {
+                DiscordPresence.setShowFileNames(settings.discordFileNames)
                 DiscordPresence.setEnabled(settings.discordPresence)
-                if (route?.startsWith("viewer/") == true || route?.startsWith("editor/") == true) {
-                    DiscordPresence.updateForMedia(route, currentMedia?.name, currentMedia?.isVideo == true)
-                } else {
-                    DiscordPresence.updateForRoute(route)
-                }
             }
-            val isTab = tabs.any { it.route == route }
+            LaunchedEffect(route) { DiscordPresence.onScreen(route) }
+
+            val isTab = route in tabRoutes
             val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            val tabInset = navInset + NavBarClearance
             val anim = settings.animations
 
-            Scaffold(
-                containerColor = MaterialTheme.colorScheme.background,
-                contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                snackbarHost = { SnackbarHost(snack, if (isTab) Modifier else Modifier.navigationBarsPadding()) },
-                bottomBar = {
-                    if (isTab) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth()
-                                .navigationBarsPadding()
-                                .padding(start = 12.dp, end = 12.dp, top = 5.dp, bottom = 7.dp),
-                            shape = RoundedCornerShape(25.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
-                        ) {
-                            Row(
-                                Modifier.fillMaxWidth().height(66.dp).padding(horizontal = 5.dp, vertical = 4.dp),
-                                horizontalArrangement = Arrangement.SpaceEvenly,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                tabs.forEach { t ->
-                                    val selected = route == t.route
-                                    val tint by animateColorAsState(
-                                        if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        spring(stiffness = 520f), label = "tabTint",
-                                    )
-                                    val pillWidth by androidx.compose.animation.core.animateDpAsState(
-                                        if (selected) 48.dp else 42.dp,
-                                        spring(dampingRatio = 0.72f, stiffness = 620f),
-                                        label = "tabPillWidth",
-                                    )
-                                    val iconScale by androidx.compose.animation.core.animateFloatAsState(
-                                        if (selected) 1f else 0.94f,
-                                        spring(dampingRatio = 0.68f, stiffness = 650f),
-                                        label = "tabIconScale",
-                                    )
-                                    val interaction = remember { MutableInteractionSource() }
-                                    Column(
-                                        Modifier.weight(1f).fillMaxHeight()
-                                            .clip(RoundedCornerShape(18.dp))
-                                            .clickable(interactionSource = interaction, indication = null) {
-                                                nav.navigate(t.route) {
-                                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                                    launchSingleTop = true
-                                                    restoreState = true
-                                                }
-                                            }.padding(vertical = 1.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center,
-                                    ) {
-                                        Box(
-                                            Modifier.width(pillWidth).height(31.dp)
-                                                .clip(CircleShape)
-                                                .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Icon(
-                                                t.icon, null,
-                                                tint = tint,
-                                                modifier = Modifier.size(21.dp).graphicsLayer {
-                                                    scaleX = iconScale
-                                                    scaleY = iconScale
-                                                },
-                                            )
-                                        }
-                                        Spacer(Modifier.height(3.dp))
-                                        Text(
-                                            t.label,
-                                            color = tint,
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontSize = 10.sp,
-                                                fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
-                                            ),
-                                            maxLines = 1,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-            ) { inner ->
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
+            Box(Modifier.fillMaxSize()) {
                 NavHost(
-                    nav, startDestination = "photos", modifier = Modifier.padding(bottom = inner.calculateBottomPadding()),
+                    nav, startDestination = "photos", modifier = Modifier.fillMaxSize(),
                     enterTransition = {
-                        if (anim) {
-                            fadeIn(tween(260)) +
-                                slideInHorizontally(spring(dampingRatio = 0.86f, stiffness = 420f)) { it / 5 } +
-                                scaleIn(initialScale = 0.975f, animationSpec = spring(dampingRatio = 0.82f, stiffness = 430f))
-                        } else EnterTransition.None
+                        when {
+                            !anim -> EnterTransition.None
+                            targetState.destination.route.isViewer() ->
+                                fadeIn(tween(FolioMotion.Short)) + scaleIn(spring(dampingRatio = 0.86f, stiffness = 380f), initialScale = 0.9f)
+                            initialState.destination.route in tabRoutes && targetState.destination.route in tabRoutes ->
+                                fadeIn(tween(220, delayMillis = 60)) + scaleIn(tween(260), initialScale = 0.985f)
+                            else -> slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = 420f)) { it / 8 } + fadeIn(tween(200))
+                        }
                     },
                     exitTransition = {
-                        if (anim) {
-                            fadeOut(tween(150)) +
-                                slideOutHorizontally(tween(190)) { -it / 18 } +
-                                scaleOut(targetScale = 0.985f, animationSpec = tween(170))
-                        } else ExitTransition.None
+                        when {
+                            !anim -> ExitTransition.None
+                            targetState.destination.route.isViewer() -> fadeOut(tween(220)) + scaleOut(tween(260), targetScale = 0.97f)
+                            initialState.destination.route in tabRoutes && targetState.destination.route in tabRoutes -> fadeOut(tween(120))
+                            else -> slideOutHorizontally(tween(220)) { -it / 8 } + fadeOut(tween(160))
+                        }
                     },
                     popEnterTransition = {
-                        if (anim) {
-                            fadeIn(tween(260)) +
-                                slideInHorizontally(spring(dampingRatio = 0.86f, stiffness = 420f)) { -it / 5 } +
-                                scaleIn(initialScale = 0.975f, animationSpec = spring(dampingRatio = 0.82f, stiffness = 430f))
-                        } else EnterTransition.None
+                        when {
+                            !anim -> EnterTransition.None
+                            initialState.destination.route.isViewer() -> fadeIn(tween(220)) + scaleIn(tween(260), initialScale = 0.97f)
+                            else -> slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = 420f)) { -it / 8 } + fadeIn(tween(200))
+                        }
                     },
                     popExitTransition = {
-                        if (anim) {
-                            fadeOut(tween(150)) +
-                                slideOutHorizontally(tween(190)) { it / 18 } +
-                                scaleOut(targetScale = 0.985f, animationSpec = tween(170))
-                        } else ExitTransition.None
+                        when {
+                            !anim -> ExitTransition.None
+                            initialState.destination.route.isViewer() -> fadeOut(tween(FolioMotion.Short)) + scaleOut(tween(220), targetScale = 0.9f)
+                            else -> slideOutHorizontally(tween(220)) { it / 8 } + fadeOut(tween(160))
+                        }
                     },
                 ) {
                     val open: (String, Long) -> Unit = { source, id -> nav.navigate("viewer/${Uri.encode(source)}/$id") }
                     val back: () -> Unit = { nav.popBackStack() }
 
-                    composable("photos") { PhotosScreen(vm, vaultVm, gate, 0.dp, open) }
-                    composable("albums") { AlbumsScreen(vm, 0.dp) { nav.navigate(it) } }
+                    composable("photos") { PhotosScreen(vm, vaultVm, gate, tabInset, open) }
+                    composable("albums") { AlbumsScreen(vm, tabInset) { nav.navigate(it) } }
                     composable("collections") {
-                        CollectionsScreen(vm, 0.dp, { nav.navigate("favorites") }, { nav.navigate("collection/$it") }, { nav.navigate("vault") })
+                        CollectionsScreen(vm, tabInset, { nav.navigate("favorites") }, { nav.navigate("collection/$it") }, { nav.navigate("vault") })
                     }
-                    composable("search") { SearchScreen(vm, vaultVm, gate, 0.dp, open) }
-                    composable("settings") { SettingsScreen(vm, 0.dp) { nav.navigate(it) } }
+                    composable("search") { SearchScreen(vm, vaultVm, gate, tabInset, open) }
+                    composable("settings") { SettingsScreen(vm, tabInset) { nav.navigate(it) } }
 
                     composable("album/{id}", listOf(navArgument("id") { type = NavType.LongType })) { e ->
                         val id = e.arguments?.getLong("id") ?: 0L
@@ -234,7 +159,6 @@ fun FolioRoot(vm: LibraryViewModel, vaultVm: VaultViewModel, permissionActions: 
                     composable(
                         "viewer/{source}/{id}",
                         listOf(navArgument("source") { type = NavType.StringType }, navArgument("id") { type = NavType.LongType }),
-                        enterTransition = { if (anim) fadeIn(tween(180)) + scaleIn(tween(220), 0.96f) else EnterTransition.None },
                     ) { e ->
                         ViewerScreen(
                             vm, vaultVm, gate, e.arguments?.getString("source") ?: "all", e.arguments?.getLong("id") ?: 0L,
@@ -258,6 +182,32 @@ fun FolioRoot(vm: LibraryViewModel, vaultVm: VaultViewModel, permissionActions: 
                     composable("privacy") { PrivacyScreen(back) }
                     composable("licenses") { LicensesScreen(back) }
                 }
+
+                AnimatedVisibility(
+                    visible = isTab,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    enter = if (anim) slideInVertically(spring(dampingRatio = 0.8f, stiffness = 420f)) { it } + fadeIn(tween(180)) else EnterTransition.None,
+                    exit = if (anim) slideOutVertically(tween(200)) { it } + fadeOut(tween(150)) else ExitTransition.None,
+                ) {
+                    FloatingNavBar(tabs, route, onSelect = { t ->
+                        nav.navigate(t.route) {
+                            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    })
+                }
+
+                SnackbarHost(
+                    snack,
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = if (isTab) tabInset else navInset + 8.dp).padding(horizontal = 16.dp),
+                ) { data ->
+                    Snackbar(
+                        data, shape = FolioShape.card,
+                        containerColor = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.surface,
+                    )
+                }
+            }
             }
         }
     }
@@ -310,22 +260,22 @@ private fun CollectionDetail(
             FolioTopBar(collection.name, subtitle = "${items.size} item${if (items.size == 1) "" else "s"}, saved in Folio", onBack = onBack, actions = {
                 var menu by remember { mutableStateOf(false) }
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, "More options") }
+                    FolioIconButton(Icons.Rounded.MoreVert, "More options", { menu = true })
                     DropdownMenu(menu, { menu = false }) {
-                        DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; rename = true })
-                        DropdownMenuItem(text = { Text("Delete collection") }, onClick = { menu = false; delete = true })
+                        DropdownMenuItem(text = { Text("Rename") }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = { menu = false; rename = true })
+                        DropdownMenuItem(text = { Text("Delete collection") }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }, onClick = { menu = false; delete = true })
                     }
                 }
             })
         },
         empty = { EmptyState(Icons.Rounded.Collections, "This collection is empty", "Select photos in Photos or Albums and choose Add to collection.") },
         extraSelectionActions = { picked, selection ->
-            IconButton(onClick = { vm.removeFromCollection(id, picked.map { it.id }); selection.clear() }) { Icon(Icons.Rounded.RemoveCircleOutline, "Remove from this collection") }
+            IconButton(onClick = { DiscordPresence.track(PresenceAction.RemoveFromCollection); vm.removeFromCollection(id, picked.map { it.id }); selection.clear() }) { Icon(Icons.Rounded.RemoveCircleOutline, "Remove from this collection") }
         },
     )
-    if (rename) NameDialog("Rename collection", collection.name, "Save", onConfirm = { vm.renameCollection(id, it); rename = false }, onDismiss = { rename = false })
+    if (rename) NameDialog("Rename collection", collection.name, "Save", onConfirm = { DiscordPresence.track(PresenceAction.RenameCollection); vm.renameCollection(id, it); rename = false }, onDismiss = { rename = false })
     if (delete) ConfirmDialog(
         "Delete \"${collection.name}\"?", "Only the collection is removed. Your photos and videos are not deleted.", "Delete collection", destructive = true,
-        onDismiss = { delete = false }, onConfirm = { delete = false; vm.deleteCollection(id) },
+        onDismiss = { delete = false }, onConfirm = { delete = false; DiscordPresence.track(PresenceAction.DeleteCollection); vm.deleteCollection(id) },
     )
 }

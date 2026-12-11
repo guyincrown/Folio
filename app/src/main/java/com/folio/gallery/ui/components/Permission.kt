@@ -23,7 +23,7 @@ fun PermissionScreen(modifier: Modifier = Modifier) {
             icon = Icons.Rounded.PhotoLibrary,
             title = "Let Folio see your photos",
             body = "Folio reads the photos and videos on this device to show them here. " +
-                "Everything stays on your phone, and Folio has no internet access at all.",
+                "Your photos stay on your phone. Folio never uploads them.",
             modifier = Modifier.weight(1f, fill = false),
             actionLabel = if (p.deniedBefore) "Open app settings" else "Allow access",
             onAction = if (p.deniedBefore) p.openSettings else p.request,
@@ -44,15 +44,15 @@ fun LimitedAccessBanner(modifier: Modifier = Modifier) {
     val p = LocalPermissionActions.current
     Surface(
         modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = com.folio.gallery.ui.theme.FolioShape.card, color = com.folio.gallery.ui.theme.Folio.colors.field,
     ) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "Folio can only see the photos you selected.",
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = p.request) { Text("Select more") }
-            TextButton(onClick = p.openSettings) { Text("Allow all") }
+            TextButton(onClick = p.request, shape = com.folio.gallery.ui.theme.FolioShape.pill) { Text("Select more", color = MaterialTheme.colorScheme.onSurface) }
+            TextButton(onClick = p.openSettings, shape = com.folio.gallery.ui.theme.FolioShape.pill) { Text("Allow all", color = MaterialTheme.colorScheme.onSurface) }
         }
     }
 }

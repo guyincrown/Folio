@@ -37,6 +37,12 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.folio.gallery.container
 import com.folio.gallery.DiscordPresence
+import com.folio.gallery.PresenceAction
+import com.folio.gallery.ui.theme.Folio
+import com.folio.gallery.ui.theme.FolioShape
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.clip
 import com.folio.gallery.data.MediaFile
 import com.folio.gallery.domain.EditParams
 import com.folio.gallery.domain.ImageEdit
@@ -77,11 +83,13 @@ fun EditorScreen(item: MediaFile?, onClose: () -> Unit) {
     val src = base
     val preview = remember(src, params.rotation, params.flipH, params.flipV) { src?.let { ImageEdit.transformed(it, params) } }
 
+    LaunchedEffect(item.id) { DiscordPresence.onMedia(item.name, isVideo = false, editing = true) }
+
     fun close() { if (params.isUnchanged) onClose() else confirmDiscard = true }
     BackHandler { close() }
 
     fun save() {
-        DiscordPresence.trackAction("Saving an Edited Photo", item.name)
+        DiscordPresence.track(PresenceAction.SaveEdit, item.name)
         saving = true
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
@@ -105,7 +113,8 @@ fun EditorScreen(item: MediaFile?, onClose: () -> Unit) {
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp).heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { close() }) { Icon(Icons.Rounded.Close, "Close editor") }
+            Spacer(Modifier.width(8.dp))
+            FolioIconButton(Icons.Rounded.Close, "Close editor", { close() })
             Spacer(Modifier.weight(1f))
             // Press and hold to see the original.
             Box(
@@ -114,22 +123,44 @@ fun EditorScreen(item: MediaFile?, onClose: () -> Unit) {
                 },
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Rounded.Compare, "Hold to compare with original") }
-            IconButton(onClick = { DiscordPresence.trackAction("Resetting Photo Edits", item.name); params = EditParams() }, enabled = !params.isUnchanged) { Icon(Icons.Rounded.Restore, "Reset all changes") }
-            Button(onClick = { save() }, enabled = !params.isUnchanged && !saving && src != null, shape = RoundedCornerShape(14.dp), modifier = Modifier.padding(end = 8.dp)) {
-                if (saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary) else Text("Save copy")
+            FolioIconButton(Icons.Rounded.Restore, "Reset all changes", { DiscordPresence.track(PresenceAction.ResetEdit, item.name); params = EditParams() }, enabled = !params.isUnchanged)
+            Spacer(Modifier.width(8.dp))
+            val saveInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+            Button(
+                onClick = { save() }, enabled = !params.isUnchanged && !saving && src != null, shape = FolioShape.pill,
+                interactionSource = saveInteraction,
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.surface),
+                modifier = Modifier.padding(end = 8.dp).pressBounce(saveInteraction, 0.94f).animateContentSize(),
+            ) {
+                AnimatedContent(saving, transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(100)) }, label = "saving") { busy ->
+                    if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.surface) else Text("Save copy")
+                }
             }
         }
 
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-            if (preview == null) CircularProgressIndicator() else {
-                PreviewWithCrop(preview, params, showOriginal, tool == Tool.Crop) { params = it }
+            Crossfade(preview == null, animationSpec = tween(250), label = "editorPreview") { loading ->
+                if (loading || preview == null) LoadingState() else {
+                    PreviewWithCrop(preview, params, showOriginal, tool == Tool.Crop) { params = it }
+                }
+            }
+            androidx.compose.animation.AnimatedVisibility(showOriginal, Modifier.align(Alignment.TopCenter).padding(top = 8.dp), enter = fadeIn() + scaleIn(initialScale = 0.8f), exit = fadeOut()) {
+                Text("Original", style = MaterialTheme.typography.labelLarge, color = Color.White, modifier = Modifier.clip(FolioShape.pill).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 12.dp, vertical = 5.dp))
             }
         }
 
-        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = FolioShape.sheet) {
             Column(Modifier.navigationBarsPadding().padding(top = 12.dp, bottom = 8.dp)) {
-                Box(Modifier.heightIn(min = 132.dp).padding(horizontal = 20.dp)) {
-                    when (tool) {
+                AnimatedContent(
+                    tool, Modifier.heightIn(min = 132.dp).padding(horizontal = 20.dp),
+                    transitionSpec = {
+                        val forward = targetState.ordinal > initialState.ordinal
+                        (slideInHorizontally(tween(260)) { if (forward) it / 6 else -it / 6 } + fadeIn(tween(220))) togetherWith
+                            (slideOutHorizontally(tween(200)) { if (forward) -it / 6 else it / 6 } + fadeOut(tween(140)))
+                    },
+                    label = "editorTool",
+                ) { t ->
+                    when (t) {
                         Tool.Crop -> CropPanel(params) { params = it }
                         Tool.Rotate -> Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                             ToolButton(Icons.Rounded.RotateLeft, "Rotate left") { params = params.copy(rotation = (params.rotation + 3) % 4, cropCx = .5f, cropCy = .5f) }
@@ -145,14 +176,20 @@ fun EditorScreen(item: MediaFile?, onClose: () -> Unit) {
                         Tool.Tint -> Adjust("Saturation", params.saturation, 0f..2f, 1f) { params = params.copy(saturation = it) }
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                     Tool.entries.forEach { t ->
+                        val on = t == tool
+                        val bg by animateColorAsState(if (on) Folio.colors.tileHigh else Color.Transparent, tween(200), label = "toolBg")
+                        val fg by animateColorAsState(if (on) MaterialTheme.colorScheme.onSurface else Folio.colors.muted, tween(200), label = "toolFg")
+                        val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                         Column(
-                            Modifier.clickable { DiscordPresence.trackAction("Editing Photo · ${t.label}", item.name); tool = t }.padding(horizontal = 16.dp, vertical = 6.dp),
+                            Modifier.pressBounce(interaction, 0.9f).clip(FolioShape.card).background(bg)
+                                .clickable(interaction, null) { if (t != tool) DiscordPresence.track(PresenceAction.EditTool, item.name); tool = t }
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Icon(t.icon, null, tint = if (t == tool) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(t.label, style = MaterialTheme.typography.labelSmall, color = if (t == tool) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(t.icon, null, tint = fg)
+                            Text(t.label, style = MaterialTheme.typography.labelSmall, color = fg)
                         }
                     }
                 }
@@ -165,7 +202,7 @@ fun EditorScreen(item: MediaFile?, onClose: () -> Unit) {
 
 @Composable
 private fun ToolButton(icon: ImageVector, label: String, rotated: Boolean = false, onClick: () -> Unit) {
-    FilledTonalIconButton(onClick = onClick, modifier = Modifier.size(56.dp)) {
+    FilledTonalIconButton(onClick = onClick, modifier = Modifier.size(56.dp), colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Folio.colors.tileHigh)) {
         Icon(icon, label, modifier = if (rotated) Modifier.rotate(90f) else Modifier)
     }
 }
@@ -179,7 +216,10 @@ private fun Adjust(label: String, value: Float, range: ClosedFloatingPointRange<
             val pct = ((value - neutral) / (range.endInclusive - range.start) * 200).toInt()
             Text(if (pct > 0) "+$pct" else "$pct", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Slider(value = value, onValueChange = onChange, valueRange = range, modifier = Modifier.height(36.dp))
+        Slider(
+            value = value, onValueChange = onChange, valueRange = range, modifier = Modifier.height(36.dp),
+            colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.onSurface, activeTrackColor = MaterialTheme.colorScheme.onSurface, inactiveTrackColor = Folio.colors.tileHigh),
+        )
     }
 }
 
@@ -188,7 +228,7 @@ private fun CropPanel(p: EditParams, onChange: (EditParams) -> Unit) {
     Column {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(aspects) { (label, ratio) ->
-                FilterChip(selected = p.aspect == ratio, onClick = { onChange(p.copy(aspect = ratio, cropCx = .5f, cropCy = .5f)) }, label = { Text(label) })
+                FolioChip(label, selected = p.aspect == ratio, onClick = { onChange(p.copy(aspect = ratio, cropCx = .5f, cropCy = .5f)) })
             }
         }
         Spacer(Modifier.height(8.dp))

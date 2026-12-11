@@ -1,19 +1,29 @@
+// Folio <-> Discord Social SDK bridge.
+// Every call is verified against discordpp.h shipped in app/libs/discord_partner_sdk.aar.
+// Kotlin (DiscordPresence.kt) owns all policy: what to show, privacy, throttling and the session start time.
+// This file only builds the Activity payload and reports the SDK's result back.
 #define DISCORDPP_IMPLEMENTATION
 #include "discordpp.h"
 #include <jni.h>
 #include <android/log.h>
+#include <atomic>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <utility>
-#include <ctime>
 
 namespace {
 constexpr const char* TAG = "FolioDiscordNative";
+constexpr const char* DEFAULT_IMAGE = "foliologo";
+
 std::shared_ptr<discordpp::Client> gClient;
 std::mutex gMutex;
-uint64_t gSessionStart = 0;
-void logInfo(const char* message) { __android_log_print(ANDROID_LOG_INFO, TAG, "%s", message); }
+
+// Result of the most recent UpdateRichPresence call: 0 none/pending, 1 success, 2 failure.
+std::atomic<int> gLastResult{0};
+// Whether the Discord app is installed: -1 unknown, 0 no, 1 yes (from Client::IsDiscordAppInstalled).
+std::atomic<int> gInstalled{-1};
+
 std::string fromJString(JNIEnv* env, jstring value) {
     if (!value) return {};
     const char* chars = env->GetStringUTFChars(value, nullptr);
@@ -21,66 +31,112 @@ std::string fromJString(JNIEnv* env, jstring value) {
     if (chars) env->ReleaseStringUTFChars(value, chars);
     return result;
 }
-std::string limitText(std::string value) {
-    if (value.size() > 120) value.resize(120);
+
+// Discord limits details/state to 128 characters. Cut on a UTF-8 boundary so multi-byte names never break.
+std::string limitText(std::string value, size_t max) {
+    if (value.size() <= max) return value;
+    size_t cut = max;
+    while (cut > 0 && (static_cast<unsigned char>(value[cut]) & 0xC0) == 0x80) --cut;
+    value.resize(cut);
     return value;
 }
+
+std::shared_ptr<discordpp::Client> client() {
+    std::lock_guard<std::mutex> lock(gMutex);
+    return gClient;
 }
+}  // namespace
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_folio_gallery_DiscordPresenceNative_initialize(JNIEnv*, jobject, jlong applicationId) {
     std::lock_guard<std::mutex> lock(gMutex);
     try {
-        if (!gClient) gClient = std::make_shared<discordpp::Client>();
+        if (!gClient) {
+            gClient = std::make_shared<discordpp::Client>();
+            // SDK warnings/errors go to logcat only. Folio never puts private vault data into an activity,
+            // so nothing private can appear here.
+            gClient->AddLogCallback(
+                [](std::string message, discordpp::LoggingSeverity severity) {
+                    __android_log_print(severity == discordpp::LoggingSeverity::Error ? ANDROID_LOG_ERROR : ANDROID_LOG_WARN,
+                                        TAG, "SDK: %s", message.c_str());
+                },
+                discordpp::LoggingSeverity::Warning);
+        }
         gClient->SetApplicationId(static_cast<uint64_t>(applicationId));
-        logInfo("Discord Social SDK client initialized for direct Rich Presence");
+        gClient->IsDiscordAppInstalled([](bool installed) { gInstalled.store(installed ? 1 : 0); });
+        __android_log_print(ANDROID_LOG_INFO, TAG, "Discord Social SDK client ready");
         return JNI_TRUE;
     } catch (...) {
-        __android_log_print(ANDROID_LOG_ERROR, TAG, "SDK initialization threw an exception");
+        __android_log_print(ANDROID_LOG_ERROR, TAG, "SDK initialization failed");
+        gClient.reset();
         return JNI_FALSE;
     }
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_folio_gallery_DiscordPresenceNative_update(JNIEnv* env, jobject, jstring details, jstring state, jstring image) {
-    std::shared_ptr<discordpp::Client> client;
-    { std::lock_guard<std::mutex> lock(gMutex); client = gClient; }
-    if (!client) return;
+Java_com_folio_gallery_DiscordPresenceNative_update(JNIEnv* env, jobject, jstring details, jstring state,
+                                                    jstring largeImage, jstring largeText, jlong startMillis) {
+    auto c = client();
+    if (!c) return;
+
     discordpp::Activity activity{};
-    if (gSessionStart == 0) {
-        gSessionStart = static_cast<uint64_t>(std::time(nullptr));
-    }
-    discordpp::ActivityTimestamps timestamps{};
-    timestamps.SetStart(gSessionStart);
-    activity.SetTimestamps(timestamps);
-    activity.SetName("Folio");
+    // Name and application id are filled in by the SDK from SetApplicationId (partial activity struct).
     activity.SetType(discordpp::ActivityTypes::Playing);
-    activity.SetDetails(limitText(fromJString(env, details)));
-    activity.SetState(limitText(fromJString(env, state)));
-    // Use the exact asset key configured in the Discord Developer Portal.
+    activity.SetStatusDisplayType(discordpp::StatusDisplayTypes::Name);  // "Playing Folio"
+    const std::string d = limitText(fromJString(env, details), 128);
+    const std::string s = limitText(fromJString(env, state), 128);
+    // Discord rejects 1-character strings, so only send fields with at least 2 bytes.
+    if (d.size() >= 2) activity.SetDetails(d);
+    if (s.size() >= 2) activity.SetState(s);
+
+    discordpp::ActivityTimestamps timestamps{};
+    // Milliseconds since epoch, owned by Kotlin so it survives screen changes, reconnects and re-initialization.
+    if (startMillis > 0) {
+        timestamps.SetStart(static_cast<uint64_t>(startMillis));
+        activity.SetTimestamps(timestamps);
+    }
+
     discordpp::ActivityAssets assets{};
-    const std::string requestedImage = fromJString(env, image);
-    assets.SetLargeImage(requestedImage.empty() ? "foliologo" : requestedImage);
-    assets.SetLargeText("Folio Gallery");
-    activity.SetAssets(std::move(assets));
-    __android_log_print(ANDROID_LOG_INFO, TAG, "Publishing presence with large image asset key: %s",
-                        requestedImage.empty() ? "foliologo" : requestedImage.c_str());
-    client->UpdateRichPresence(std::move(activity), [](discordpp::ClientResult result) {
-        if (result.Successful()) logInfo("Rich Presence updated successfully");
-        else __android_log_print(ANDROID_LOG_WARN, TAG, "Rich Presence update failed: %s", result.Error().c_str());
+    std::string image = fromJString(env, largeImage);
+    if (image.empty()) image = DEFAULT_IMAGE;
+    assets.SetLargeImage(image);
+    const std::string text = limitText(fromJString(env, largeText), 128);
+    if (text.size() >= 2) assets.SetLargeText(text);
+    activity.SetAssets(assets);
+
+    gLastResult.store(0);
+    c->UpdateRichPresence(std::move(activity), [](discordpp::ClientResult result) {
+        if (result.Successful()) {
+            gLastResult.store(1);
+        } else {
+            gLastResult.store(2);
+            __android_log_print(ANDROID_LOG_WARN, TAG, "Rich Presence update failed: %s", result.Error().c_str());
+        }
     });
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_folio_gallery_DiscordPresenceNative_clear(JNIEnv*, jobject) {
-    std::shared_ptr<discordpp::Client> client;
-    { std::lock_guard<std::mutex> lock(gMutex); client = gClient; }
-    if (client) client->ClearRichPresence();
+    auto c = client();
+    if (c) c->ClearRichPresence();
+    gLastResult.store(0);
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_folio_gallery_DiscordPresenceNative_runCallbacks(JNIEnv*, jobject) {
     discordpp::RunCallbacks();
+}
+
+/** Last update result (0 pending, 1 ok, 2 failed). */
+extern "C" JNIEXPORT jint JNICALL
+Java_com_folio_gallery_DiscordPresenceNative_lastResult(JNIEnv*, jobject) {
+    return gLastResult.load();
+}
+
+/** Discord app installed: -1 unknown, 0 no, 1 yes. */
+extern "C" JNIEXPORT jint JNICALL
+Java_com_folio_gallery_DiscordPresenceNative_discordInstalled(JNIEnv*, jobject) {
+    return gInstalled.load();
 }
 
 extern "C" JNIEXPORT void JNICALL
@@ -89,6 +145,6 @@ Java_com_folio_gallery_DiscordPresenceNative_shutdown(JNIEnv*, jobject) {
     if (gClient) {
         gClient->ClearRichPresence();
         gClient.reset();
-        gSessionStart = 0;
     }
+    gLastResult.store(0);
 }

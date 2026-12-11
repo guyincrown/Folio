@@ -8,6 +8,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -40,6 +46,7 @@ import coil.request.videoFrameMillis
 import com.folio.gallery.data.MediaFile
 import com.folio.gallery.domain.GridEntry
 import com.folio.gallery.domain.Library
+import com.folio.gallery.ui.theme.Folio
 import com.folio.gallery.ui.theme.LocalSettings
 
 @Stable
@@ -64,7 +71,8 @@ fun MediaThumb(item: MediaFile, sizePx: Int, modifier: Modifier = Modifier, cont
             .data(item.uri)
             .size(sizePx)
             .memoryCacheKey("t${item.id}_$sizePx")
-            .crossfade(120)
+            .crossfade(160)
+            .allowHardware(true)
             .apply { if (item.isVideo) videoFrameMillis(1000) }
             .build()
     }
@@ -97,21 +105,26 @@ fun MediaGrid(
     val sizePx = rememberThumbSize(columns)
     val selecting = selection.active
     val selected = selection.ids
+    // Each tile fades in the first time it is ever shown in this grid; scrolling back never replays it.
+    val revealed = remember { HashSet<Long>() }
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(columns),
         modifier = modifier,
         state = state,
-        contentPadding = contentPadding,
+        contentPadding = PaddingValues(
+            start = 6.dp, end = 6.dp,
+            top = contentPadding.calculateTopPadding(), bottom = contentPadding.calculateBottomPadding(),
+        ),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        items(
+        itemsIndexed(
             entries,
-            key = { it.key },
-            span = { if (it is GridEntry.Header) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
-            contentType = { if (it is GridEntry.Header) 0 else 1 },
-        ) { entry ->
+            key = { _, it -> it.key },
+            span = { _, it -> if (it is GridEntry.Header) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
+            contentType = { _, it -> if (it is GridEntry.Header) 0 else 1 },
+        ) { index, entry ->
             when (entry) {
                 is GridEntry.Header -> DateHeader(
                     entry, selecting,
@@ -122,11 +135,13 @@ fun MediaGrid(
                 )
                 is GridEntry.Media -> {
                     val item = entry.item
+                    val first = remember(item.id) { revealed.add(item.id) }
                     MediaTile(
                         item = item, sizePx = sizePx,
                         selected = item.id in selected, selecting = selecting, favorite = item.id in favorites,
                         onClick = { if (selecting) selection.toggle(item.id) else onOpen(item) },
                         onLongClick = { haptic(); selection.toggle(item.id) },
+                        modifier = Modifier.revealOnAppear(item.id, delayMs = if (index < 30) index * 12 else 0, lift = 8, enabled = first),
                     )
                 }
             }
@@ -137,16 +152,16 @@ fun MediaGrid(
 @Composable
 private fun DateHeader(h: GridEntry.Header, selecting: Boolean, allSelected: Boolean, onToggle: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 18.dp, bottom = 6.dp).heightIn(min = 28.dp),
+        Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp, top = 20.dp, bottom = 8.dp).heightIn(min = 30.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(h.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-        if (selecting) {
+        Text(h.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        AnimatedVisibility(selecting, enter = fadeIn() + scaleIn(initialScale = 0.6f), exit = fadeOut() + scaleOut(targetScale = 0.6f)) {
             IconButton(onClick = onToggle, modifier = Modifier.size(32.dp)) {
                 Icon(
                     if (allSelected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
                     if (allSelected) "Deselect this day" else "Select this day",
-                    tint = if (allSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = if (allSelected) MaterialTheme.colorScheme.onSurface else Folio.colors.muted,
                 )
             }
         }
@@ -156,55 +171,59 @@ private fun DateHeader(h: GridEntry.Header, selecting: Boolean, allSelected: Boo
 @Composable
 fun MediaTile(
     item: MediaFile, sizePx: Int, selected: Boolean, selecting: Boolean, favorite: Boolean,
-    onClick: () -> Unit, onLongClick: () -> Unit,
+    onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier,
 ) {
     val anim = LocalSettings.current.animations
-    var appeared by remember(item.id) { mutableStateOf(false) }
-    LaunchedEffect(item.id) { appeared = true }
-    val reveal by animateFloatAsState(if (!anim || appeared) 1f else 0.88f, tween(if (anim) 260 else 0), label = "tileReveal")
-    val alpha by animateFloatAsState(if (!anim || appeared) 1f else 0.35f, tween(if (anim) 260 else 0), label = "tileAlpha")
-    val scale by animateFloatAsState((if (selected) 0.94f else 1f) * reveal, tween(if (anim) 190 else 0), label = "tileScale")
-    val radius by animateDpAsState(if (selected) 16.dp else 11.dp, tween(if (anim) 220 else 0), label = "tileRadius")
+    val scale by animateFloatAsState(if (selected) 0.88f else 1f, if (anim) spring(dampingRatio = 0.6f, stiffness = 600f) else snap<Float>(), label = "tileScale")
+    val radius by animateDpAsState(if (selected) 18.dp else 10.dp, tween(if (anim) 220 else 0), label = "tileRadius")
     val kind = if (item.isVideo) "Video" else "Photo"
     val interaction = remember(item.id) { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(if (pressed) 0.965f else 1f, tween(120), label = "tilePress")
 
     Box(
-        Modifier.aspectRatio(1f).graphicsLayer { this.alpha = alpha }.clip(RoundedCornerShape(11.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        modifier.aspectRatio(1f)
             .semantics { contentDescription = "$kind, ${item.name}"; this.selected = selected }
-            .combinedClickable(interactionSource = interaction, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick, onLongClick = onLongClick)
+            .pressBounce(interaction, 0.95f)
+            .combinedClickable(interactionSource = interaction, indication = null, onClick = onClick, onLongClick = onLongClick)
     ) {
-        Box(Modifier.fillMaxSize().graphicsLayer { scaleX = scale * pressScale; scaleY = scale * pressScale }.clip(RoundedCornerShape(radius))) {
+        Box(
+            Modifier.fillMaxSize()
+                .graphicsLayer {
+                    scaleX = scale; scaleY = scale
+                    shape = RoundedCornerShape(radius); clip = true
+                }
+                .background(Folio.colors.tile)
+        ) {
             MediaThumb(item, sizePx, Modifier.fillMaxSize())
-            if (selected) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)))
+            if (selected) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.2f)))
         }
         if (item.isVideo) {
             Row(
-                Modifier.align(Alignment.BottomEnd).padding(6.dp).clip(RoundedCornerShape(9.dp))
-                    .background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 5.dp, vertical = 2.dp),
+                Modifier.align(Alignment.BottomEnd).padding(6.dp).clip(RoundedCornerShape(50))
+                    .background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 6.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Rounded.PlayArrow, null, Modifier.size(13.dp), tint = Color.White)
+                Icon(Icons.Rounded.PlayArrow, null, Modifier.size(12.dp), tint = Color.White)
                 if (item.durationMs > 0) {
                     Spacer(Modifier.width(2.dp))
                     Text(Library.formatDuration(item.durationMs), style = MaterialTheme.typography.labelSmall, color = Color.White)
                 }
             }
         }
-        if (favorite && !selecting) {
-            Icon(Icons.Rounded.Favorite, null, Modifier.align(Alignment.BottomStart).padding(6.dp).size(15.dp), tint = Color.White.copy(alpha = 0.95f))
-        }
-        if (selecting) {
-            Box(Modifier.align(Alignment.TopStart).padding(8.dp)) {
-                if (selected) {
-                    Icon(
-                        Icons.Rounded.CheckCircle, null, Modifier.size(22.dp).clip(CircleShape).background(Color.White),
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                } else {
-                    Icon(Icons.Rounded.RadioButtonUnchecked, null, Modifier.size(22.dp), tint = Color.White.copy(alpha = 0.85f))
-                }
+        AnimatedVisibility(
+            favorite && !selecting, Modifier.align(Alignment.BottomStart).padding(6.dp),
+            enter = scaleIn(spring(dampingRatio = 0.45f, stiffness = 500f)) + fadeIn(), exit = scaleOut() + fadeOut(),
+        ) { Icon(Icons.Rounded.Favorite, null, Modifier.size(15.dp), tint = Color.White.copy(alpha = 0.95f)) }
+        AnimatedVisibility(
+            selecting, Modifier.align(Alignment.TopStart).padding(7.dp),
+            enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.5f), exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.5f),
+        ) {
+            AnimatedContent(
+                selected,
+                transitionSpec = { (scaleIn(spring(dampingRatio = 0.5f, stiffness = 700f), initialScale = 0.4f) + fadeIn()) togetherWith fadeOut(tween(90)) },
+                label = "check",
+            ) { on ->
+                if (on) Icon(Icons.Rounded.CheckCircle, null, Modifier.size(22.dp).clip(CircleShape).background(Color.Black), tint = Color.White)
+                else Icon(Icons.Rounded.RadioButtonUnchecked, null, Modifier.size(22.dp), tint = Color.White.copy(alpha = 0.9f))
             }
         }
     }

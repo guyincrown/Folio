@@ -139,6 +139,7 @@ fun VideoPlayer(
     vaultReader: (() -> VaultCrypto.Reader)? = null,
     autoPlay: Boolean = true,
     onFullscreenToggle: (Boolean) -> Unit = {},
+    onPlayingChanged: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val player = remember(uri) {
@@ -160,6 +161,15 @@ fun VideoPlayer(
             }
     }
     DisposableEffect(player) { onDispose { player.release() } }
+    // Reports play/pause intent (not buffering) so Discord can say a video is paused.
+    val playingCallback by rememberUpdatedState(onPlayingChanged)
+    DisposableEffect(player) {
+        val listener = object : androidx.media3.common.Player.Listener {
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) { playingCallback(playWhenReady) }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, player) {

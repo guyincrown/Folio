@@ -19,7 +19,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.folio.gallery.PresenceAction
+import com.folio.gallery.ui.theme.Folio
+import com.folio.gallery.ui.theme.FolioShape
 import com.folio.gallery.container
 import com.folio.gallery.data.MediaFile
 import com.folio.gallery.data.media.LegacyDelete
@@ -145,26 +154,32 @@ fun SelectionActionBar(
     val allFav = selected.isNotEmpty() && selected.all { it.id in favorites }
     val permanent = !actions.canTrash
 
-    Surface(
-        modifier.padding(horizontal = 16.dp),
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        tonalElevation = 6.dp, shadowElevation = 8.dp,
+    val n = DiscordPresence.count(selected.size)
+    Row(
+        modifier.padding(horizontal = 24.dp)
+            .shadow(14.dp, FolioShape.pill, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.3f))
+            .clip(FolioShape.pill)
+            .background(Folio.colors.chrome)
+            .border(1.dp, Folio.colors.chromeOutline, FolioShape.pill)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { DiscordPresence.trackAction("Sharing Photos", "Sharing ${selected.size} selected item${if (selected.size == 1) "" else "s"}"); actions.share(selected) }) { Icon(Icons.Rounded.Share, "Share") }
-            IconButton(onClick = { DiscordPresence.trackAction(if (allFav) "Removing Favorites" else "Saving Favorites", "${selected.size} selected item${if (selected.size == 1) "" else "s"}"); vm.setFavorite(selected.map { it.id }, !allFav) }) {
-                Icon(if (allFav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (allFav) "Remove from favorites" else "Add to favorites")
-            }
-            IconButton(onClick = { DiscordPresence.trackAction("Organizing Photos", "Choosing a collection"); pickCollection = true }) { Icon(Icons.Rounded.CreateNewFolder, "Add to collection") }
-            IconButton(onClick = { DiscordPresence.trackAction("Securing Photos", "Moving selected items to private album"); confirmVault = true }) { Icon(Icons.Rounded.Lock, "Move to private album") }
-            extra?.invoke(this, selected)
-            IconButton(onClick = {
-                DiscordPresence.trackAction("Deleting Photos", "${selected.size} selected item${if (selected.size == 1) "" else "s"}")
-                if (actions.needsOwnConfirmation(false)) confirmDelete = true
-                else actions.trash(selected) { ok -> if (ok) { message("Moved ${selected.size} to Recently deleted"); selection.clear() } }
-            }) { Icon(Icons.Rounded.Delete, "Delete") }
+        FolioIconButton(Icons.Rounded.Share, "Share", {
+            DiscordPresence.track(if (selected.size == 1) (if (selected[0].isVideo) PresenceAction.ShareVideo else PresenceAction.Share) else PresenceAction.ShareMany, n)
+            actions.share(selected)
+        }, filled = false)
+        FavoriteIconButton(allFav, filled = false) {
+            DiscordPresence.track(if (allFav) PresenceAction.Unfavorite else PresenceAction.Favorite, n)
+            vm.setFavorite(selected.map { it.id }, !allFav)
         }
+        FolioIconButton(Icons.Rounded.CreateNewFolder, "Add to collection", { DiscordPresence.track(PresenceAction.AddToCollection, n); pickCollection = true }, filled = false)
+        FolioIconButton(Icons.Rounded.Lock, "Move to private album", { DiscordPresence.track(PresenceAction.MoveToPrivate); confirmVault = true }, filled = false)
+        extra?.invoke(this, selected)
+        FolioIconButton(Icons.Rounded.Delete, "Delete", {
+            DiscordPresence.track(PresenceAction.Delete, n)
+            if (actions.needsOwnConfirmation(false)) confirmDelete = true
+            else actions.trash(selected) { ok -> if (ok) { message("Moved ${selected.size} to Recently deleted"); selection.clear() } }
+        }, filled = false)
     }
 
     if (confirmDelete) {
@@ -206,13 +221,13 @@ fun SelectionActionBar(
     }
 
     if (pickCollection) {
-        ModalBottomSheet(onDismissRequest = { pickCollection = false }) {
+        FolioSheet(onDismiss = { pickCollection = false }) {
             Column(Modifier.padding(bottom = 24.dp).navigationBarsPadding()) {
                 Text("Add to collection", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
                 SettingsRow(Icons.Rounded.Add, "New collection", onClick = { pickCollection = false; newCollection = true })
                 collections.forEach { c ->
                     SettingsRow(Icons.Rounded.Collections, c.name, onClick = {
-                        DiscordPresence.trackAction("Adding Photos to a Collection", c.name)
+                        DiscordPresence.track(PresenceAction.AddToCollection, c.name)
                         vm.addToCollection(c.id, selected.map { it.id })
                         message("Added to ${c.name}")
                         pickCollection = false
@@ -224,6 +239,7 @@ fun SelectionActionBar(
     }
     if (newCollection) {
         NameDialog("New collection", "", "Create", onDismiss = { newCollection = false }, onConfirm = { name ->
+            DiscordPresence.track(PresenceAction.CreateCollection, name)
             vm.createCollection(name, selected.map { it.id })
             message("Added to $name")
             newCollection = false
@@ -231,3 +247,29 @@ fun SelectionActionBar(
         })
     }
 }
+
+/** Heart that pops when it fills: a short overshoot spring, the icon swaps with a crossfade. */
+@Composable
+fun FavoriteIconButton(favorite: Boolean, modifier: Modifier = Modifier, filled: Boolean = true, tint: androidx.compose.ui.graphics.Color = LocalContentColor.current, onToggle: () -> Unit) {
+    val anim = com.folio.gallery.ui.theme.LocalSettings.current.animations
+    val pop = remember { androidx.compose.animation.core.Animatable(1f) }
+    var last by remember { mutableStateOf(favorite) }
+    LaunchedEffect(favorite) {
+        if (anim && favorite && !last) {
+            pop.snapTo(0.6f)
+            pop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.35f, stiffness = 500f))
+        }
+        last = favorite
+    }
+    Box(modifier.graphicsLayerScale { pop.value }) {
+        FolioIconButton(
+            if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+            if (favorite) "Remove from favorites" else "Add to favorites",
+            onToggle, filled = filled,
+            tint = if (favorite) Color(0xFFFF5A6E) else tint,
+        )
+    }
+}
+
+private fun Modifier.graphicsLayerScale(scale: () -> Float): Modifier =
+    this.then(Modifier.graphicsLayer { val v = scale(); scaleX = v; scaleY = v })

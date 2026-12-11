@@ -2,6 +2,18 @@
 
 package com.folio.gallery.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
+import com.folio.gallery.DiscordPresence
+import com.folio.gallery.PresenceAction
+import com.folio.gallery.ui.theme.Folio
+import com.folio.gallery.ui.theme.FolioShape
 import android.os.Build
 import android.os.Environment
 import android.os.StatFs
@@ -59,19 +71,21 @@ fun TrashScreen(vm: LibraryViewModel, bottomInset: Dp, onBack: () -> Unit) {
                 else -> MediaGrid(
                     entries = items.sortedByDescending { it.sortTime }.map { GridEntry.Media(it) }, columns = LocalSettings.current.columns,
                     selection = selection, favorites = emptySet(), onOpen = { selection.toggle(it.id) }, modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(bottom = bottomInset + 100.dp),
+                    contentPadding = PaddingValues(bottom = bottomInset + 96.dp),
                 )
             }
         }
-        if (selection.active) {
-            Surface(
-                Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset + 12.dp),
-                shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest, shadowElevation = 8.dp,
-            ) {
-                Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+        androidx.compose.animation.AnimatedVisibility(
+            selection.active, Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut(),
+        ) {
+            Box(Modifier.fillMaxWidth()) {
+                Row(Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset + 12.dp).padding(horizontal = 24.dp)
+                    .shadow(14.dp, FolioShape.pill).clip(FolioShape.pill).background(Folio.colors.chrome)
+                    .border(1.dp, Folio.colors.chromeOutline, FolioShape.pill).padding(horizontal = 8.dp, vertical = 4.dp)) {
                     val picked = items.orEmpty().filter { it.id in selection.ids }
-                    TextButton(onClick = { actions.restore(picked) { ok -> if (ok) { message("Restored ${picked.size}"); selection.clear() } } }) {
-                        Icon(Icons.Rounded.Restore, null); Spacer(Modifier.width(6.dp)); Text("Restore")
+                    TextButton(onClick = { DiscordPresence.track(PresenceAction.Restore, DiscordPresence.count(picked.size)); actions.restore(picked) { ok -> if (ok) { message("Restored ${picked.size}"); selection.clear() } } }) {
+                        Icon(Icons.Rounded.Restore, null, tint = MaterialTheme.colorScheme.onSurface); Spacer(Modifier.width(6.dp)); Text("Restore", color = MaterialTheme.colorScheme.onSurface)
                     }
                     TextButton(onClick = { confirmForever = true }) {
                         Icon(Icons.Rounded.DeleteForever, null, tint = MaterialTheme.colorScheme.error); Spacer(Modifier.width(6.dp)); Text("Delete forever", color = MaterialTheme.colorScheme.error)
@@ -84,7 +98,7 @@ fun TrashScreen(vm: LibraryViewModel, bottomInset: Dp, onBack: () -> Unit) {
         val picked = items.orEmpty().filter { it.id in selection.ids }
         ConfirmDialog("Delete ${picked.size} item(s) forever?", "This cannot be undone.", "Delete forever", destructive = true,
             onDismiss = { confirmForever = false },
-            onConfirm = { confirmForever = false; actions.delete(picked) { ok -> if (ok) { message("Deleted"); selection.clear() } } })
+            onConfirm = { confirmForever = false; DiscordPresence.track(PresenceAction.Delete, DiscordPresence.count(picked.size)); actions.delete(picked) { ok -> if (ok) { message("Deleted"); selection.clear() } } })
     }
 }
 
@@ -126,6 +140,7 @@ fun DuplicatesScreen(vm: LibraryViewModel, bottomInset: Dp, onBack: () -> Unit) 
                     actionLabel = "Start scan",
                     onAction = {
                         selection.clear()
+                        DiscordPresence.track(PresenceAction.FindDuplicates)
                         progress = 0 to 0
                         job = scope.launch {
                             val found = withContext(Dispatchers.IO) {
@@ -137,7 +152,7 @@ fun DuplicatesScreen(vm: LibraryViewModel, bottomInset: Dp, onBack: () -> Unit) 
                     },
                 )
                 shown.isEmpty() -> EmptyState(Icons.Rounded.CheckCircle, "No duplicates found", "Every file in your library has different content.")
-                else -> LazyColumn(contentPadding = PaddingValues(bottom = bottomInset + 100.dp)) {
+                else -> LazyColumn(contentPadding = PaddingValues(bottom = bottomInset + 96.dp)) {
                     item {
                         Text("${shown.size} group${if (shown.size == 1) "" else "s"}. Tap photos to mark the ones you want to remove. The oldest copy is labelled so you can keep it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
                     }
@@ -162,12 +177,11 @@ fun DuplicatesScreen(vm: LibraryViewModel, bottomInset: Dp, onBack: () -> Unit) 
                 }
             }
             if (shown != null && shown.isNotEmpty()) {
-                Surface(
-                    Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset + 12.dp), shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest, shadowElevation = 8.dp,
-                ) {
-                    Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
-                        TextButton(onClick = { selection.setAll(shown.flatMap { it.drop(1) }.map { it.id }) }) { Text("Mark extras") }
+                Box(Modifier.fillMaxSize()) {
+                    Row(Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset + 12.dp).padding(horizontal = 24.dp)
+                    .shadow(14.dp, FolioShape.pill).clip(FolioShape.pill).background(Folio.colors.chrome)
+                    .border(1.dp, Folio.colors.chromeOutline, FolioShape.pill).padding(horizontal = 8.dp, vertical = 4.dp)) {
+                        TextButton(onClick = { selection.setAll(shown.flatMap { it.drop(1) }.map { it.id }) }) { Text("Mark extras", color = MaterialTheme.colorScheme.onSurface) }
                         TextButton(enabled = selection.active, onClick = { confirm = true }) {
                             Text("Delete ${selection.count}", color = if (selection.active) MaterialTheme.colorScheme.error else Color.Unspecified)
                         }
@@ -211,7 +225,8 @@ fun StorageScreen(vm: LibraryViewModel, onBack: () -> Unit) {
                 Text("${Library.formatSize(total - free)} used of ${Library.formatSize(total)}", style = MaterialTheme.typography.headlineSmall)
                 Text("${Library.formatSize(free)} free on this device", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(16.dp))
-                LinearProgressIndicator(progress = { (total - free).toFloat() / total }, Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)), strokeCap = androidx.compose.ui.graphics.StrokeCap.Round)
+                val used by animateFloatAsState((total - free).toFloat() / total, tween(900, easing = FolioMotion.Emphasized), label = "storageUsed")
+                LinearProgressIndicator(progress = { used }, Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)), color = MaterialTheme.colorScheme.onSurface, trackColor = Folio.colors.tileHigh, strokeCap = androidx.compose.ui.graphics.StrokeCap.Round, gapSize = 0.dp, drawStopIndicator = {})
             }
         }
         item { SectionLabel("Your library") }
@@ -226,7 +241,7 @@ fun StorageScreen(vm: LibraryViewModel, onBack: () -> Unit) {
 
 @Composable
 private fun StatRow(title: String, sub: String, size: String, value: Long, max: Long) {
-    Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 5.dp).clip(FolioShape.card).background(Folio.colors.field).padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row {
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.bodyLarge)
@@ -235,6 +250,8 @@ private fun StatRow(title: String, sub: String, size: String, value: Long, max: 
             Text(size, style = MaterialTheme.typography.titleSmall)
         }
         Spacer(Modifier.height(6.dp))
-        LinearProgressIndicator(progress = { if (max == 0L) 0f else (value.toFloat() / max).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f))
+        val target = if (max == 0L) 0f else (value.toFloat() / max).coerceIn(0f, 1f)
+        val p by animateFloatAsState(target, tween(700, easing = FolioMotion.Emphasized), label = "stat")
+        LinearProgressIndicator(progress = { p }, Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)), color = MaterialTheme.colorScheme.primary, trackColor = Folio.colors.tileHigh, gapSize = 0.dp, drawStopIndicator = {})
     }
 }

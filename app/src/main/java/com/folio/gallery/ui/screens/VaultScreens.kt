@@ -2,6 +2,8 @@
 
 package com.folio.gallery.ui.screens
 
+import com.folio.gallery.ui.theme.Folio
+import com.folio.gallery.ui.theme.FolioShape
 import android.graphics.Bitmap
 import android.net.Uri
 import android.view.WindowManager
@@ -66,7 +68,9 @@ fun VaultScreen(vaultVm: VaultViewModel, gate: VaultGate, onBack: () -> Unit, on
             })
         } else {
             FolioTopBar("Private album", subtitle = if (unlocked) "${items.size} item${if (items.size == 1) "" else "s"}, encrypted" else "Locked", onBack = onBack, actions = {
-                if (unlocked) IconButton(onClick = { vaultVm.lock() }) { Icon(Icons.Rounded.Lock, "Lock now") }
+                androidx.compose.animation.AnimatedVisibility(unlocked, enter = androidx.compose.animation.scaleIn() + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.scaleOut() + androidx.compose.animation.fadeOut()) {
+                    FolioIconButton(Icons.Rounded.Lock, "Lock now", { vaultVm.lock() })
+                }
             })
         }
 
@@ -84,13 +88,13 @@ fun VaultScreen(vaultVm: VaultViewModel, gate: VaultGate, onBack: () -> Unit, on
             )
             else -> Box(Modifier.weight(1f)) {
                 LazyVerticalGrid(
-                    GridCells.Fixed(3), contentPadding = PaddingValues(bottom = 110.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp),
+                    GridCells.Fixed(3), contentPadding = PaddingValues(start = 6.dp, end = 6.dp, bottom = 110.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     items(items, key = { it.id }) { e ->
                         val isSel = e.id in selected
                         Box(
-                            Modifier.aspectRatio(1f).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            Modifier.aspectRatio(1f).revealOnAppear(e.id, lift = 8).clip(RoundedCornerShape(10.dp)).background(Folio.colors.tile)
                                 .combinedClickable(
                                     onClick = { if (selecting) selected = if (isSel) selected - e.id else selected + e.id else onOpen(e.id) },
                                     onLongClick = { selected = selected + e.id },
@@ -105,10 +109,15 @@ fun VaultScreen(vaultVm: VaultViewModel, gate: VaultGate, onBack: () -> Unit, on
                         }
                     }
                 }
-                if (selecting) {
+                androidx.compose.animation.AnimatedVisibility(
+                    selecting, Modifier.align(Alignment.BottomCenter),
+                    enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
+                    exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
+                ) {
                     Surface(
-                        Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).navigationBarsPadding(),
-                        shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest, shadowElevation = 8.dp,
+                        Modifier.padding(bottom = 12.dp).navigationBarsPadding(),
+                        shape = FolioShape.pill, color = Folio.colors.chrome, shadowElevation = 8.dp,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Folio.colors.chromeOutline),
                     ) {
                         Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
                             TextButton(onClick = {
@@ -117,7 +126,7 @@ fun VaultScreen(vaultVm: VaultViewModel, gate: VaultGate, onBack: () -> Unit, on
                                     message(if (failed == 0) "Restored $ok to Pictures/Folio" else "Restored $ok, $failed could not be restored")
                                 }
                                 selected = emptySet()
-                            }) { Icon(Icons.Rounded.Restore, null); Spacer(Modifier.width(6.dp)); Text("Restore to gallery") }
+                            }) { Icon(Icons.Rounded.Restore, null, tint = MaterialTheme.colorScheme.onSurface); Spacer(Modifier.width(6.dp)); Text("Restore to gallery", color = MaterialTheme.colorScheme.onSurface) }
                             TextButton(onClick = { confirmDelete = true }) {
                                 Icon(Icons.Rounded.DeleteForever, null, tint = MaterialTheme.colorScheme.error); Spacer(Modifier.width(6.dp)); Text("Delete", color = MaterialTheme.colorScheme.error)
                             }
