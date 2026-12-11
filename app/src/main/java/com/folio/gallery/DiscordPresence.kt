@@ -58,10 +58,15 @@ enum class PresenceAction(val details: String) {
  */
 object DiscordPresence {
     private const val TAG = "FolioDiscordPresence"
+    // Required to identify the Rich Presence application; image selection is independent of this ID.
     private const val APPLICATION_ID = 1580431209153036321L
-    /** Asset key uploaded under Rich Presence > Art Assets in the Discord Developer Portal. */
-    const val LARGE_IMAGE_KEY = "foliologo"
-    private const val LARGE_TEXT = "Folio Gallery"
+    /**
+     * Large image: the Folio logo hosted in the public GitHub repo guyincrown/folioicon. The SDK accepts a URL here
+     * (ActivityAssets::LargeImage is "image identifier or URL"); Discord fetches and proxies it, so no Developer
+     * Portal asset or login is needed. raw.githubusercontent.com serves the file itself as image/jpeg.
+     */
+    const val LARGE_IMAGE_URL = "https://raw.githubusercontent.com/guyincrown/folioicon/main/IMG_20261210_191524.jpg"
+    private const val LARGE_TEXT = "Folio"
 
     private const val MIN_INTERVAL_MS = 4_000L          // 5 updates / 20 s
     private const val ACTION_HOLD_MS = 9_000L            // how long a one-off action stays before the screen activity returns
@@ -300,7 +305,7 @@ object DiscordPresence {
         val line = current()
         if (line == lastSent) return
         if (sessionStart == 0L) sessionStart = System.currentTimeMillis()
-        val ok = safe { DiscordPresenceNative.update(line.details, line.state, LARGE_IMAGE_KEY, LARGE_TEXT, sessionStart) }
+        val ok = safe { DiscordPresenceNative.update(line.details, line.state, LARGE_IMAGE_URL, LARGE_TEXT, sessionStart) }
         if (ok) {
             lastSent = line
             lastSentAt = SystemClock.uptimeMillis()

@@ -14,7 +14,8 @@
 
 namespace {
 constexpr const char* TAG = "FolioDiscordNative";
-constexpr const char* DEFAULT_IMAGE = "foliologo";
+constexpr const char* DEFAULT_IMAGE = "https://raw.githubusercontent.com/guyincrown/folioicon/main/IMG_20261210_191524.jpg";
+constexpr const char* APP_NAME = "Folio";
 
 std::shared_ptr<discordpp::Client> gClient;
 std::mutex gMutex;
@@ -62,6 +63,8 @@ Java_com_folio_gallery_DiscordPresenceNative_initialize(JNIEnv*, jobject, jlong 
                 },
                 discordpp::LoggingSeverity::Warning);
         }
+        // The application ID identifies Folio to Discord; it is NOT used to resolve the large image.
+        // The large image is supplied separately as an external HTTPS URL in ActivityAssets below.
         gClient->SetApplicationId(static_cast<uint64_t>(applicationId));
         gClient->IsDiscordAppInstalled([](bool installed) { gInstalled.store(installed ? 1 : 0); });
         __android_log_print(ANDROID_LOG_INFO, TAG, "Discord Social SDK client ready");
@@ -80,7 +83,9 @@ Java_com_folio_gallery_DiscordPresenceNative_update(JNIEnv* env, jobject, jstrin
     if (!c) return;
 
     discordpp::Activity activity{};
-    // Name and application id are filled in by the SDK from SetApplicationId (partial activity struct).
+    // Set the name explicitly. When Discord on Android cannot resolve the application record it falls back to
+    // the generic "Game"; an explicit name makes the status read "Playing Folio".
+    activity.SetName(APP_NAME);
     activity.SetType(discordpp::ActivityTypes::Playing);
     activity.SetStatusDisplayType(discordpp::StatusDisplayTypes::Name);  // "Playing Folio"
     const std::string d = limitText(fromJString(env, details), 128);
@@ -99,6 +104,8 @@ Java_com_folio_gallery_DiscordPresenceNative_update(JNIEnv* env, jobject, jstrin
     discordpp::ActivityAssets assets{};
     std::string image = fromJString(env, largeImage);
     if (image.empty()) image = DEFAULT_IMAGE;
+    // Passing a full HTTPS URL makes Discord fetch this image directly instead of looking up an
+    // uploaded Developer Portal asset key for this application.
     assets.SetLargeImage(image);
     const std::string text = limitText(fromJString(env, largeText), 128);
     if (text.size() >= 2) assets.SetLargeText(text);
